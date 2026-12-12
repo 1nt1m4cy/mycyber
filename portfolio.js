@@ -12,6 +12,8 @@ const LOCAL_CERTIFICATES = new Set([
 ]);
 const defaultProjects = document.getElementById("project-list").innerHTML;
 const defaultPosts = document.getElementById("post-list").innerHTML;
+let showingCMSProjects = false;
+let showingCMSPosts = false;
 
 function escapeHTML(value) {
   return String(value ?? "").replace(/[&<>"']/g, char => ({
@@ -60,6 +62,21 @@ document.addEventListener("keydown", event => {
 });
 matchMedia("(min-width: 761px)").addEventListener("change", closeMenu);
 
+const readingProgress = document.getElementById("reading-progress");
+let progressFrame = 0;
+function updateProgress() {
+  cancelAnimationFrame(progressFrame);
+  progressFrame = requestAnimationFrame(() => {
+    const distance = document.documentElement.scrollHeight - innerHeight;
+    const progress = distance > 0 ? Math.min(1, Math.max(0, scrollY / distance)) : 0;
+    readingProgress.style.transform = `scaleX(${progress})`;
+  });
+}
+window.addEventListener("scroll", updateProgress, { passive: true });
+window.addEventListener("resize", updateProgress);
+if ("ResizeObserver" in window) new ResizeObserver(updateProgress).observe(document.body);
+updateProgress();
+
 if ("IntersectionObserver" in window) {
   const observer = new IntersectionObserver(entries => {
     for (const entry of entries) {
@@ -71,6 +88,18 @@ if ("IntersectionObserver" in window) {
     }
   }, { rootMargin: "-20% 0px -65% 0px" });
   document.querySelectorAll("main > section").forEach(section => observer.observe(section));
+  if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    const entranceObserver = new IntersectionObserver(entries => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        entry.target.classList.add("arrived");
+        entranceObserver.unobserve(entry.target);
+      }
+    }, { threshold: .1 });
+    document.querySelectorAll(".section-heading, .about-heading, .approach-heading").forEach(element => {
+      entranceObserver.observe(element);
+    });
+  }
 }
 
 document.querySelectorAll("dialog").forEach(dialog => {
@@ -99,23 +128,70 @@ document.querySelectorAll("dialog").forEach(dialog => {
 
 const certificateDialog = document.getElementById("certificate-dialog");
 const certificateImage = document.getElementById("certificate-image");
+let certificateItems = [];
+let certificateIndex = 0;
 certificateImage.addEventListener("error", () => {
   certificateImage.hidden = true;
   document.getElementById("certificate-error").hidden = false;
 });
+function showCertificate(index) {
+  certificateIndex = (index + certificateItems.length) % certificateItems.length;
+  const certificate = certificateItems[certificateIndex];
+  document.getElementById("certificate-title").textContent = certificate.title;
+  document.getElementById("certificate-issuer").textContent = certificate.issuer;
+  document.getElementById("certificate-error").hidden = true;
+  document.getElementById("certificate-original").href = certificate.image;
+  document.getElementById("certificate-position").textContent =
+    `${String(certificateIndex + 1).padStart(2, "0")} / ${String(certificateItems.length).padStart(2, "0")}`;
+  certificateImage.hidden = false;
+  certificateImage.alt = certificate.title;
+  certificateImage.src = certificate.image;
+}
 document.getElementById("credential-list").addEventListener("click", event => {
   const button = event.target.closest("a[data-image]");
-  if (!button) return;
+  if (!button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
   event.preventDefault();
-  const title = button.querySelector(".credential-title").textContent;
-  document.getElementById("certificate-title").textContent = title;
-  document.getElementById("certificate-issuer").textContent = button.dataset.issuer;
-  document.getElementById("certificate-error").hidden = true;
-  document.getElementById("certificate-original").href = button.dataset.image;
-  certificateImage.hidden = false;
-  certificateImage.alt = title;
-  certificateImage.src = button.dataset.image;
+  const links = [...document.querySelectorAll("#credential-list a[data-image]")];
+  certificateItems = links.map(link => ({
+    title: link.querySelector(".credential-title").textContent,
+    issuer: link.dataset.issuer,
+    image: link.dataset.image,
+  }));
+  showCertificate(links.indexOf(button));
   certificateDialog.showModal();
+});
+document.getElementById("certificate-prev").addEventListener("click", () => showCertificate(certificateIndex - 1));
+document.getElementById("certificate-next").addEventListener("click", () => showCertificate(certificateIndex + 1));
+certificateDialog.addEventListener("keydown", event => {
+  if (event.altKey || event.ctrlKey || event.metaKey) return;
+  if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+    event.preventDefault();
+    showCertificate(certificateIndex + (event.key === "ArrowRight" ? 1 : -1));
+  }
+});
+
+document.getElementById("project-list").addEventListener("click", event => {
+  const button = event.target.closest("[data-case-study]");
+  if (!button) return;
+  const template = document.getElementById(`case-${button.dataset.caseStudy}`);
+  document.getElementById("case-content").replaceChildren(template.content.cloneNode(true));
+  const dialog = document.getElementById("case-dialog");
+  dialog.showModal();
+  dialog.scrollTop = 0;
+});
+
+const copyEmail = document.querySelector(".copy-email");
+copyEmail.hidden = false;
+copyEmail.addEventListener("click", async () => {
+  const status = document.getElementById("copy-status");
+  const email = document.querySelector(".contact-email").textContent.trim();
+  try {
+    await navigator.clipboard.writeText(email);
+    status.textContent = "Email address copied.";
+  } catch (error) {
+    console.warn("Portfolio clipboard:", error);
+    status.textContent = "Couldn't copy. Select the email address or open your mail app using the link.";
+  }
 });
 
 const contactDialog = document.getElementById("contact-dialog");
@@ -133,6 +209,7 @@ contactForm.addEventListener("submit", async event => {
   if (sendButton.disabled) return;
   const email = contactForm.elements.email.value.trim();
   const message = contactForm.elements.message.value.trim();
+  const topic = contactForm.elements.topic.value;
   if (!email || !message) {
     contactStatus.textContent = "Please enter your email and a message.";
     contactStatus.className = "error";
@@ -145,7 +222,7 @@ contactForm.addEventListener("submit", async event => {
     const response = await fetch(`${API}/api/contact`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email, message }),
+      body: JSON.stringify({ email, message: topic ? `Regarding: ${topic}\n\n${message}` : message }),
       signal: AbortSignal.timeout(15000),
     });
     if (!response.ok) throw new Error(`Contact request failed (${response.status})`);
@@ -159,6 +236,11 @@ contactForm.addEventListener("submit", async event => {
   } finally {
     sendButton.disabled = false;
   }
+});
+contactForm.addEventListener("input", () => {
+  if (sendButton.disabled) return;
+  contactStatus.textContent = "";
+  contactStatus.className = "";
 });
 
 function injectProfile(profile) {
@@ -204,9 +286,11 @@ function injectProfile(profile) {
 
 function renderProjects(projects) {
   if (!Array.isArray(projects) || !projects.length) {
-    document.getElementById("project-list").innerHTML = defaultProjects;
+    if (showingCMSProjects) document.getElementById("project-list").innerHTML = defaultProjects;
+    showingCMSProjects = false;
     return;
   }
+  showingCMSProjects = true;
   document.getElementById("project-list").innerHTML = projects.map((project, index) => {
     const url = webURL(project.link);
     const tag = url ? "a" : "article";
@@ -243,7 +327,8 @@ function renderCertificates(certificates) {
       element.dataset.issuer = certificate.issuer || "";
     }
     const detail = [certificate.date, certificate.inProgress ? "In progress" : ""].filter(Boolean).join(" / ");
-    element.innerHTML = `<span class="credential-issuer eyebrow">${escapeHTML(certificate.issuer)}</span>
+    element.innerHTML = `${image ? `<span class="credential-preview"><img src="${escapeHTML(image)}" alt="" loading="lazy" width="400" height="280"><span class="preview-action" aria-hidden="true">View original ↗</span></span>` : ""}
+      <span class="credential-issuer eyebrow">${escapeHTML(certificate.issuer)}</span>
       <span class="credential-title">${escapeHTML(name)}</span>
       <span class="credential-bottom"><span>${escapeHTML(detail || (image ? "View credential" : "Credential"))}</span>${image ? '<span aria-hidden="true">↗</span>' : ""}</span>`;
     list.insertBefore(element, list.querySelector(".credential-note"));
@@ -284,7 +369,7 @@ function openArticle(post) {
   const content = document.getElementById("article-content");
   const cover = webURL(post.coverImage);
   content.innerHTML = `${cover ? `<img class="article-cover" src="${escapeHTML(cover)}" alt="">` : ""}
-    <p class="article-meta eyebrow">${escapeHTML(post.tag || "Field notes")}${post.date ? ` / ${escapeHTML(post.date)}` : ""}</p>
+    <p class="article-meta eyebrow">${escapeHTML(post.tag || "Field notes")}${post.date ? ` / ${escapeHTML(post.date)}` : ""} / ${readingTime(post.content)}</p>
     <h2 class="article-title" id="article-title">${escapeHTML(post.title)}</h2>
     ${post.excerpt ? `<p class="article-lead">${escapeHTML(post.excerpt)}</p>` : ""}
     <div class="article-body"></div>`;
@@ -314,20 +399,29 @@ function renderPosts(posts) {
   const list = document.getElementById("post-list");
   const published = Array.isArray(posts) ? posts.filter(post => post.published !== false) : [];
   if (!published.length) {
-    list.innerHTML = defaultPosts;
+    if (showingCMSPosts) list.innerHTML = defaultPosts;
+    showingCMSPosts = false;
     return;
   }
+  showingCMSPosts = true;
   list.replaceChildren();
-  for (const post of published) {
+  for (const [index, post] of published.entries()) {
     const button = document.createElement("button");
     button.type = "button";
     button.className = "note";
-    button.innerHTML = `<span class="eyebrow note-category">${escapeHTML(post.tag || "Field notes")}${post.date ? `<br>${escapeHTML(post.date)}` : ""}</span>
+    button.innerHTML = `<span class="note-number" aria-hidden="true">${String(index + 1).padStart(2, "0")}</span>
+      <span class="eyebrow note-category">${escapeHTML(post.tag || "Field notes")}${post.date ? `<br>${escapeHTML(post.date)}` : ""}<span class="note-format">${readingTime(post.content)}</span></span>
       <span class="note-copy"><strong>${escapeHTML(post.title)}</strong><span>${escapeHTML(post.excerpt)}</span></span>
       <span class="note-arrow" aria-hidden="true">↗</span>`;
     button.addEventListener("click", () => openArticle(post));
     list.append(button);
   }
+}
+
+function readingTime(content) {
+  const text = new DOMParser().parseFromString(String(content || ""), "text/html").body.textContent.trim();
+  const words = text ? text.split(/\s+/).length : 0;
+  return `${Math.max(1, Math.ceil(words / 200))} min read`;
 }
 
 function renderContent(data) {
