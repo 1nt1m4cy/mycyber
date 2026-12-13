@@ -1,0 +1,94 @@
+import type { Content } from "../lib/types";
+import { mailto, safeUrl } from "../lib/format";
+import { stats } from "../lib/content";
+import { Icon, type IconName } from "./Icon";
+
+export function socialLinks(profile: Content["profile"]) {
+  const links: { key: string; label: string; icon: IconName; href: string; external: boolean }[] = [];
+  const email = mailto(profile.email);
+  if (email) links.push({ key: "email", label: "Email", icon: "mail", href: email, external: false });
+  const gh = safeUrl(profile.github);
+  if (gh) links.push({ key: "github", label: "GitHub", icon: "github", href: gh, external: true });
+  const li = safeUrl(profile.linkedin);
+  if (li) links.push({ key: "linkedin", label: "LinkedIn", icon: "linkedin", href: li, external: true });
+  const x = safeUrl(profile.twitter);
+  if (x) links.push({ key: "twitter", label: "X", icon: "x", href: x, external: true });
+  return links;
+}
+
+export function Hero({ data }: { data: Content }) {
+  const { profile } = data;
+  const words = profile.name.split(/\s+/).filter(Boolean);
+  const s = stats(data);
+  const facts = [
+    { key: "years", label: "Years of hands-on practice", value: s.years },
+    { key: "certs", label: "Certifications", value: s.certs },
+    { key: "projects", label: "Case studies", value: s.projects },
+    { key: "writeups", label: "Published writeups", value: s.writeups },
+  ].filter(f => f.value);
+
+  return (
+    <section className="hero" id="top" aria-labelledby="hero-name">
+      <div className="wrap hero__grid">
+        <div className="hero__copy">
+          <h1 className="hero__name" id="hero-name">
+            {words.map((w, i) => (
+              <span key={`${w}-${i}`}>
+                {w}
+                {i < words.length - 1 ? " " : ""}
+              </span>
+            ))}
+          </h1>
+          {profile.role && <p className="hero__role">{profile.role}</p>}
+          {profile.bio && <p className="hero__bio">{profile.bio}</p>}
+          <div className="hero__actions">
+            <a className="btn btn--accent" href="#work">
+              See the work
+              <Icon name="arrow" />
+            </a>
+            <a className="btn btn--ghost" href="#contact">
+              Start a conversation
+            </a>
+          </div>
+          <ul className="quick" aria-label="Elsewhere">
+            {socialLinks(profile).map(l => (
+              <li key={l.key}>
+                <a
+                  className="quick__btn"
+                  href={l.href}
+                  aria-label={l.label}
+                  {...(l.external ? { target: "_blank", rel: "me noopener noreferrer" } : {})}
+                >
+                  <span className="quick__icon">
+                    <Icon name={l.icon} />
+                  </span>
+                  <span className="quick__label" aria-hidden="true">
+                    {l.label}
+                  </span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
+        <figure className="hero__portrait">
+          <picture>
+            <source media="(max-width: 47.99rem)" srcSet="/avatar-1nt1m4cy.webp" width={360} height={360} />
+            <img src="/profile.webp" width={788} height={976} alt={`Portrait of ${profile.name}`} fetchPriority="high" decoding="async" />
+          </picture>
+        </figure>
+      </div>
+      {facts.length > 0 && (
+        <div className="wrap">
+          <dl className="facts" aria-label="At a glance">
+            {facts.map(f => (
+              <div className="facts__item" key={f.key}>
+                <dt>{f.label}</dt>
+                <dd>{f.value}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      )}
+    </section>
+  );
+}

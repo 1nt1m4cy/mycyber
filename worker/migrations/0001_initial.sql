@@ -1,0 +1,29 @@
+-- Baseline schema (matches the tables created by the original worker).
+CREATE TABLE IF NOT EXISTS profile (
+  key TEXT PRIMARY KEY,
+  value TEXT NOT NULL DEFAULT ''
+);
+CREATE TABLE IF NOT EXISTS posts (
+  id TEXT PRIMARY KEY, title TEXT NOT NULL DEFAULT '', slug TEXT NOT NULL DEFAULT '',
+  excerpt TEXT NOT NULL DEFAULT '', content TEXT NOT NULL DEFAULT '',
+  cover_image TEXT NOT NULL DEFAULT '', tag TEXT NOT NULL DEFAULT 'General',
+  tag_color TEXT NOT NULL DEFAULT 'blue', published INTEGER NOT NULL DEFAULT 0,
+  post_date TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL DEFAULT '',
+  updated_at TEXT NOT NULL DEFAULT ''
+);
+CREATE TABLE IF NOT EXISTS certs (
+  id TEXT PRIMARY KEY, name TEXT NOT NULL DEFAULT '', issuer TEXT NOT NULL DEFAULT '',
+  cert_date TEXT NOT NULL DEFAULT '', image_url TEXT NOT NULL DEFAULT '',
+  in_progress INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL DEFAULT ''
+);
+CREATE TABLE IF NOT EXISTS projects (
+  id TEXT PRIMARY KEY, title TEXT NOT NULL DEFAULT '', description TEXT NOT NULL DEFAULT '',
+  stack TEXT NOT NULL DEFAULT '[]', tag TEXT NOT NULL DEFAULT '',
+  tag_color TEXT NOT NULL DEFAULT 'blue', link TEXT NOT NULL DEFAULT '#',
+  accent_color TEXT NOT NULL DEFAULT 'blue', sort_order INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL DEFAULT ''
+);
+CREATE TABLE IF NOT EXISTS messages (
+  id TEXT PRIMARY KEY, email TEXT NOT NULL DEFAULT '', message TEXT NOT NULL DEFAULT '',
+  ip TEXT NOT NULL DEFAULT '', read_at TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL DEFAULT ''
+);

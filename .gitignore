@@ -1,3 +1,15 @@
 node_modules/
 test-results/
 playwright-report/
+
+# Never commit secrets or account-specific Cloudflare configuration
+.env
+.env.*
+.dev.vars
+*.dev.vars
+.wrangler/
+worker/wrangler.toml
+worker/.wrangler/
+dist/
+.ssr/
+/admin/

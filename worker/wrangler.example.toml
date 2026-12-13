@@ -1,0 +1,27 @@
+# Copy to wrangler.toml (gitignored) and fill in your own resource IDs.
+# Secrets are never stored here. Set them with:
+#   npx wrangler secret put ADMIN_SECRET
+#   npx wrangler secret put TG_TOKEN      (optional, Telegram notifications)
+#   npx wrangler secret put TG_CHAT       (optional)
+name = "portfolio"
+main = "src/index.js"
+compatibility_date = "2026-03-03"
+workers_dev = true
+preview_urls = false
+
+[vars]
+ALLOWED_ORIGINS = "https://mycyber.is-a.dev,https://mycyber.pages.dev"
+PUBLIC_ORIGIN = "https://portfolio.louisablq.workers.dev"
+
+[[d1_databases]]
+binding = "PORTD1"
+database_name = "portfd1"
+database_id = "<your-d1-database-id>"
+migrations_dir = "migrations"
+
+[[r2_buckets]]
+binding = "PORT"
+bucket_name = "<your-r2-bucket>"
+
+[observability]
+enabled = true

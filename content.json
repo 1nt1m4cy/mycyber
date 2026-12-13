@@ -1,0 +1,183 @@
+{
+  "profile": {
+    "name": "Osman Mohammed Abutazure",
+    "handle": "1nt1m4cy",
+    "role": "Penetration Tester & Security Researcher",
+    "bio": "I find the cracks before attackers do. Web application testing, Active Directory attack paths and reverse engineering, with 4+ years of hands-on practice.",
+    "about": "Formal study gives me a foundation; independent research keeps me questioning it. I'm completing a BSc in Information Technology at Ghana Communication Technology University, and I spend the rest of my time in Hack The Box labs, CTF competitions and bug bounty programmes.\n\nMy focus is offensive security: web applications, Active Directory and the Linux and Windows systems behind them, written up carefully enough that someone else can reproduce the work. Online, I go by 1nt1m4cy.",
+    "availability": "Open to penetration testing engagements and research collaboration.",
+    "available": true,
+    "email": "abutazure@gmail.com",
+    "github": "https://github.com/1nt1m4cy",
+    "linkedin": "https://www.linkedin.com/in/osman-mohammed-abutazure-188796305/",
+    "twitter": "https://twitter.com/abutazure",
+    "cvUrl": "",
+    "stats": { "years": "4+", "projects": "", "writeups": "" }
+  },
+  "projects": [
+    {
+      "id": "project-htb-cohort",
+      "title": "Cohort",
+      "description": "A documented attack path through SSRF, Marimo and PackageKit, connecting individual vulnerabilities to understand the system as a whole.",
+      "tag": "Security research",
+      "year": "2026",
+      "stack": ["Hack The Box", "SSRF", "CVE-2026-39987", "CVE-2026-41651", "Linux"],
+      "link": "https://github.com/1nt1m4cy/HTB-Cohort",
+      "body": "<p>A walkthrough of how SSRF, Marimo and PackageKit vulnerabilities connect in the Hack The Box Cohort environment.</p><dl><dt>Context</dt><dd>Hack The Box lab</dd><dt>Format</dt><dd>Technical writeup</dd><dt>Focus</dt><dd>Web and Linux security</dd></dl><h3>Look at the chain, not just the link</h3><p>The published writeup brings together an SSRF entry point, Marimo CVE-2026-39987 and PackageKit CVE-2026-41651. The emphasis is on the relationship between an application-level weakness and the wider system.</p><h3>Read the original research</h3><p>This is a lab writeup from the Hack The Box training environment. The public repository contains the complete technical walkthrough.</p>",
+      "order": 1
+    },
+    {
+      "id": "project-trotro-connect",
+      "title": "Trotro Connect",
+      "description": "Real-time vehicle tracking and fare transparency for Ghana's informal transit network. An independent web prototype.",
+      "tag": "Product engineering",
+      "year": "2026",
+      "stack": ["Web development", "Geolocation", "Transport", "Ghana"],
+      "link": "https://github.com/1nt1m4cy/TrotroConnect",
+      "body": "<p>Exploring how real-time information could make Ghana's informal transit network easier to navigate.</p><dl><dt>Context</dt><dd>Ghanaian transport</dd><dt>Format</dt><dd>Web prototype</dd><dt>Focus</dt><dd>Tracking and fares</dd></dl><h3>Waiting without knowing</h3><p>Uncertain arrival times and unclear fares make everyday travel harder than it needs to be. Trotro Connect explores ways to make that information visible without replacing the transport network people already use.</p><h3>Practical information, local context</h3><p>The prototype focuses on real-time vehicle tracking and official GPRTU fares. The repository documents the concept and implementation; it is not a live transport service.</p>",
+      "order": 2
+    }
+  ],
+  "certs": [
+    {
+      "id": "cert-htb-puppet",
+      "name": "Mini Pro Lab: Puppet",
+      "issuer": "Hack The Box",
+      "date": "2026-11-18",
+      "category": "offensive",
+      "description": "Enumeration, Active Directory attacks, exploiting DevOps infrastructure, local privilege escalation, lateral movement and C2 operations. 10 CPE credits.",
+      "credentialId": "HTBCERT-607DFA5264",
+      "verifyUrl": "",
+      "imageUrl": "/cert-htb-puppet.jpg",
+      "thumbUrl": "/cert-htb-puppet-preview.webp",
+      "inProgress": false,
+      "order": 0
+    },
+    {
+      "id": "cert-rtl-web-pentest",
+      "name": "Complete Web Penetration Testing",
+      "issuer": "Red Team Leaders",
+      "date": "2026-10-11",
+      "category": "appsec",
+      "description": "Course completion covering end-to-end web application penetration testing.",
+      "credentialId": "",
+      "verifyUrl": "https://courses.redteamleaders.com/completion/3954b6665f162801",
+      "imageUrl": "/cert-rtl-web-pentest.jpg",
+      "thumbUrl": "/cert-rtl-web-pentest-preview.webp",
+      "inProgress": false,
+      "order": 0
+    },
+    {
+      "id": "cert-hackviser-core",
+      "name": "CORE: Certified Cybersecurity Foundations",
+      "issuer": "Hackviser",
+      "date": "2026-07-29",
+      "category": "foundations",
+      "description": "Foundational certification across networking, operating systems and core security concepts.",
+      "credentialId": "HV-CORE-0BMJTWNR",
+      "verifyUrl": "https://hackviser.com/verify?id=HV-CORE-0BMJTWNR",
+      "imageUrl": "/cert-hackviser-core.jpg",
+      "thumbUrl": "/cert-hackviser-core-preview.webp",
+      "inProgress": false,
+      "order": 0
+    },
+    {
+      "id": "cert-ccep",
+      "name": "Certified Cybersecurity Educator Professional (CCEP)",
+      "issuer": "Red Team Leaders",
+      "date": "2026-02-18",
+      "category": "foundations",
+      "description": "Completed all requirements and passed the exam.",
+      "credentialId": "",
+      "verifyUrl": "https://courses.redteamleaders.com/exam-completion/412ba03a141e03d7",
+      "imageUrl": "/cert-ccep.png",
+      "thumbUrl": "/cert-ccep-preview.webp",
+      "inProgress": false,
+      "order": 0
+    },
+    {
+      "id": "cert-cisco-ethical-hacker",
+      "name": "Ethical Hacker",
+      "issuer": "Cisco Networking Academy",
+      "date": "2026-02-17",
+      "category": "offensive",
+      "description": "Cisco Networking Academy programme in ethical hacking and penetration testing.",
+      "credentialId": "",
+      "verifyUrl": "",
+      "imageUrl": "/cert-ethical-hacker.png",
+      "thumbUrl": "/cert-ethical-hacker-preview.webp",
+      "inProgress": false,
+      "order": 0
+    },
+    {
+      "id": "cert-mastercard",
+      "name": "Cybersecurity Job Simulation",
+      "issuer": "Mastercard · Forage",
+      "date": "2026-02-11",
+      "category": "defense",
+      "description": "Designed a phishing email simulation and interpreted the simulation results.",
+      "credentialId": "",
+      "verifyUrl": "",
+      "imageUrl": "/cert-mastercard.jpg",
+      "thumbUrl": "/cert-mastercard-preview.webp",
+      "inProgress": false,
+      "order": 0
+    },
+    {
+      "id": "cert-antisyphon-active-defense",
+      "name": "Active Defense & Cyber Deception",
+      "issuer": "Antisyphon Training",
+      "date": "2025-06-19",
+      "category": "defense",
+      "description": "16-hour course with John Strand, powered by Black Hills Information Security.",
+      "credentialId": "",
+      "verifyUrl": "",
+      "imageUrl": "/cert-active-defense.jpg",
+      "thumbUrl": "/cert-active-defense-preview.webp",
+      "inProgress": false,
+      "order": 0
+    },
+    {
+      "id": "cert-acs-ctf",
+      "name": "ACS CTF Challenge 2025",
+      "issuer": "GCTU Association of Computing Students",
+      "date": "2025-06-19",
+      "category": "offensive",
+      "description": "Competed as part of team Flagmasters.",
+      "credentialId": "",
+      "verifyUrl": "",
+      "imageUrl": "/cert-acs-ctf.jpg",
+      "thumbUrl": "/cert-acs-ctf-preview.webp",
+      "inProgress": false,
+      "order": 0
+    },
+    {
+      "id": "cert-apisec-owasp-api",
+      "name": "OWASP API Security Top 10",
+      "issuer": "APIsec University",
+      "date": "",
+      "category": "appsec",
+      "description": "Course completion on the OWASP API Security Top 10 risks.",
+      "credentialId": "",
+      "verifyUrl": "",
+      "imageUrl": "/cert-apisec-owasp-api.jpg",
+      "thumbUrl": "/cert-apisec-owasp-api-preview.webp",
+      "inProgress": false,
+      "order": 0
+    }
+  ],
+  "posts": [
+    {
+      "id": "post-htb-cohort",
+      "title": "Cohort: following the chain",
+      "slug": "htb-cohort",
+      "excerpt": "SSRF into Marimo (CVE-2026-39987), then PackageKit (CVE-2026-41651) to root. A documented attack path through a Hack The Box lab.",
+      "content": "",
+      "coverImage": "",
+      "tag": "Hack The Box",
+      "externalUrl": "https://github.com/1nt1m4cy/HTB-Cohort",
+      "published": true,
+      "date": "2026-11-04"
+    }
+  ]
+}

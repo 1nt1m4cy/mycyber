@@ -1,61 +1,94 @@
 # MyCyber
 
-Osman Mohammed Abutazure's portfolio. A static site served directly by GitHub
-Pages; no production build or runtime dependencies.
+Portfolio of Osman Mohammed Abutazure, penetration tester and security
+researcher. Live at [mycyber.is-a.dev](https://mycyber.is-a.dev).
 
-## Preview
+## How it fits together
 
-Run `npm run preview` (or `python3 -m http.server 4173`) and open
-`http://localhost:4173`.
+| Part | What it is | Where it runs |
+|---|---|---|
+| Site (`src/`, `public/`) | React 19 + TypeScript, built with Vite and prerendered to static HTML | Cloudflare Pages project `mycyber` (the is-a.dev domain), mirrored to GitHub Pages by CI |
+| API (`worker/`) | Cloudflare Worker `portfolio` with D1 and R2. Public routes are read-only apart from the contact form | `portfolio.louisablq.workers.dev` |
+| Admin | Cloudflare Worker `mycyadm` that serves the CMS and talks to the API's private `AdminApi` entrypoint over a service binding. Admin source is intentionally excluded from this public repository. | `mycyadm.louisablq.workers.dev` |
 
-## Content
+Every page is rendered to HTML at build time and hydrated in the browser, so
+the content is readable before any JavaScript runs. After load, the site asks
+the API for the latest published content. Anything published from the admin
+appears without a rebuild; if the API is unreachable, the built snapshot stays.
 
-- `index.html` contains the core biography, expertise, education, local
-  credentials, and a curated selection of public work.
-- `styles.css` defines the responsive visual system.
-- `profile.webp` and `cert-*-preview.webp` are lightweight derivatives of the
-  original local images. The portrait keeps a PNG fallback; the credential
-  viewer and original-file links use the full-resolution source files.
-- `portfolio.js` loads the existing Cloudflare Worker `/api/all` endpoint and
-  sends the contact form to `/api/contact`. `admin.html` remains the CMS.
-- Published CMS projects and posts replace their curated sections when present.
-  Empty collections use the real public GitHub projects and writeup linked in
-  the HTML; a failed request keeps readable content and shows an update notice.
-  Local certificates remain available alongside additional CMS certificates.
-- The old `codelearnwithosman` GitHub profile in the CMS is mapped to the verified
-  current profile, `1nt1m4cy`. Other configured profile URLs are preserved.
-- Contact messages are only cleared after a successful response. An unavailable
-  service leaves the draft intact and offers direct email.
-- Project overview panels explain the scope of the featured work without
-  replacing the original repository links. Certificates have image previews,
-  keyboard-accessible previous/next navigation, and links to the original files.
-- Optional contact topics are included in the existing message field; the
-  contact endpoint's request schema is unchanged. Copy-email always uses the
-  current CMS address and reports clipboard permission failures.
-- Reading progress follows actual page height, including expanded sections.
-  Entrance and dialog motion respect the visitor's reduced-motion preference.
-  Core links, credentials, and mobile navigation remain usable without JavaScript.
+`content.json` is the build-time snapshot and the seed for the database. Refresh
+it from the live API with `npm run snapshot` before a release.
 
-The featured work is sourced from
-[HTB-Cohort](https://github.com/1nt1m4cy/HTB-Cohort) and
-[TrotroConnect](https://github.com/1nt1m4cy/TrotroConnect). Trotro Connect is
-explicitly described as a prototype, not a deployed transport service.
+## Security
 
-## Browser checks
+- Strict CSP with no inline script or style, Trusted Types enforced, and a
+  single `dompurify` policy. Rich text is sanitised on write by the worker
+  (HTMLRewriter) and again on render by DOMPurify.
+- Only `http(s)` and `mailto:` URLs are rendered. External links use
+  `rel="noopener noreferrer"`.
+- The worker validates every field, rate limits the contact form and login, and
+  stores sessions as hashes. Admin routes are not reachable from the public
+  worker URL; only `mycyadm` can call them through the service binding.
+- The admin sign-in screen is served by its separate Worker, not by GitHub
+  Pages. Its source and deployment configuration must remain in a private
+  location; this repository ignores the local `admin/` directory.
+- Dependencies are pinned to exact versions, `npm audit` runs in CI, and
+  Dependabot opens weekly update PRs. GitHub Actions are pinned by commit SHA.
+- Nothing account-specific is committed. `worker/wrangler.toml`, `.dev.vars`
+  and `.env*` are gitignored; copy `worker/wrangler.example.toml` to start.
+
+## Develop
+
+Requires Node 22.12 or newer.
 
 ```sh
 npm ci
-npx playwright install chromium
-npm test
+npm run dev          # Vite dev server
+npm run typecheck
+npm run build        # dist/: client build, SSR build, prerender, 404, sitemap
+npm run preview      # serves dist/ with the production headers on :4173
 ```
 
-To use an existing Chromium installation:
+Run the API locally (needs your own `worker/wrangler.toml`):
 
 ```sh
-PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/usr/bin/chromium npm test
+cd worker
+npx wrangler d1 migrations apply portfd1 --local
+node scripts/seed.mjs > /tmp/seed.sql && npx wrangler d1 execute portfd1 --local --file /tmp/seed.sql
+echo 'ADMIN_SECRET=choose-a-long-passphrase' > .dev.vars
+npx wrangler dev --port 8787
 ```
 
-The suite checks 320, 390, 768, and 1440px layouts, touch and keyboard navigation,
-project overviews, the certificate gallery, CMS updates and failures, clipboard
-feedback, reading progress, reduced motion, and contact form success/failure.
-Contact requests are intercepted; tests never send real messages.
+On `localhost` the site talks to `http://127.0.0.1:8787` instead of the live API.
+
+## Tests
+
+```sh
+npx playwright install chromium
+npm test -- tests/portfolio.spec.js
+```
+
+Set `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/usr/bin/chromium` to use a system
+Chromium. API calls are intercepted, so tests never send real messages. The
+suite checks the security headers, prerendered markup, hydration against
+`content.json`, the certificate list and viewer on desktop and phone, live CMS
+updates with hostile input, writeup deep links and every contact form outcome.
+
+`npm run api:check` exercises a running local API end to end.
+
+## Deploy
+
+```sh
+# API
+cd worker && npx wrangler deploy
+
+# Site
+npm run build
+npx wrangler pages deploy dist --project-name mycyber --branch main
+```
+
+Deploy `mycyadm` separately from its private source location after the API is
+deployed. Do not copy its source or config into this public repository.
+
+Pushing to `main` also runs `.github/workflows/pages.yml`, which audits,
+typechecks, tests, builds and publishes the GitHub Pages mirror.

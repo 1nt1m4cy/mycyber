@@ -2,11 +2,34 @@
   "name": "mycyber-portfolio",
   "version": "1.0.0",
   "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.12"
+  },
   "scripts": {
+    "dev": "vite",
+    "build": "vite build && vite build --ssr src/entry-server.tsx --outDir .ssr --emptyOutDir && node scripts/prerender.mjs",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "preview": "LOCAL_API=http://127.0.0.1:8787 node scripts/serve.mjs 4173",
+    "snapshot": "node scripts/snapshot.mjs",
+    "seed:sql": "node worker/scripts/seed.mjs",
+    "api:check": "node worker/scripts/api-check.mjs",
+    "pretest": "npm run build",
     "test": "playwright test",
-    "preview": "python3 -m http.server 4173 --bind 127.0.0.1"
+    "audit": "npm audit --audit-level=low"
+  },
+  "dependencies": {
+    "dompurify": "3.5.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
   },
   "devDependencies": {
-    "@playwright/test": "^1.58.0"
+    "@playwright/test": "1.66.0",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.1",
+    "jsdom": "31.2.0",
+    "typescript": "7.0.2",
+    "vite": "8.4.2"
   }
 }

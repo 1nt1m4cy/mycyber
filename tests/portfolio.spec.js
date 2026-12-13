@@ -1,412 +1,371 @@
-const { test, expect } = require("@playwright/test");
-const path = require("node:path");
+import { readFileSync } from "node:fs";
+import { test, expect } from "@playwright/test";
 
-const emptyContent = { profile: {}, projects: [], posts: [], certs: [] };
-const profile = {
-  name: "Osman Mohammed Abutazure",
-  role: "Cybersecurity Specialist & Ethical Hacker",
-  bio: "Independent <strong>security research</strong>.",
-  github: "https://github.com/codelearnwithosman",
-  email: "abutazure@gmail.com",
-  stats: { years: "4+" },
-  available: false,
-  cvUrl: "https://example.org/resume.pdf",
-};
+const snapshot = JSON.parse(readFileSync(new URL("../content.json", import.meta.url), "utf8"));
+const clone = () => structuredClone(snapshot);
+const DESKTOP = { width: 1440, height: 900 };
+const PHONE = { width: 390, height: 844 };
 
-async function mockContent(page, content = emptyContent) {
-  await page.route("**/api/all", route => route.fulfill({ json: content }));
+const cors = { "access-control-allow-origin": "*", "access-control-allow-methods": "GET, POST, OPTIONS", "access-control-allow-headers": "Content-Type" };
+
+async function mockApi(page, { content = snapshot, contact } = {}) {
+  const posted = [];
+  await page.route("**/api/**", async route => {
+    const req = route.request();
+    if (req.method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors });
+    const path = new URL(req.url()).pathname;
+    if (path === "/api/all") return route.fulfill({ json: content, headers: cors });
+    if (path === "/api/contact") {
+      posted.push(req.postDataJSON());
+      const reply = contact ?? { status: 201, json: { ok: true } };
+      if (reply.abort) return route.abort("failed");
+      return route.fulfill({ status: reply.status, json: reply.json, headers: cors });
+    }
+    return route.fulfill({ status: 404, json: { error: "Not found" }, headers: cors });
+  });
+  return posted;
 }
 
-test("CMS profile updates every availability indicator and fixes the retired GitHub destination", async ({ page }) => {
-  await mockContent(page, { ...emptyContent, profile });
-  await page.goto("/");
-  await expect(page.locator("#profile-bio")).toHaveText("Independent security research.");
-  await expect(page.locator("[data-availability]")).toHaveText([
-    "Not taking new engagements", "Not taking new engagements",
-  ]);
-  for (const link of await page.locator('[data-social="github"]').all()) {
-    await expect(link).toHaveAttribute("href", "https://github.com/1nt1m4cy");
-  }
-  await expect(page.locator("#cv-link")).toBeVisible();
-  await expect(page.locator("#cv-link")).toHaveAttribute("href", profile.cvUrl);
-  await expect(page.locator("#project-list a")).toHaveCount(2);
-  await expect(page.locator("#post-list a")).toHaveCount(1);
-});
-
-test("CMS projects, certificates, rich text and keyboard article navigation remain usable", async ({ page }) => {
-  await mockContent(page, {
-    ...emptyContent,
-    projects: [
-      { title: "Security toolkit", description: "A research toolkit.", tag: "Research", stack: ["Python"], link: "https://example.org/toolkit" },
-      { title: "Ongoing research", link: "" },
-    ],
-    certs: [
-      { name: "Ethical Hacker", issuer: "Cisco", imageUrl: "/cert-ethical-hacker.png" },
-      { name: "Research training", issuer: "Training provider", imageUrl: "/cert-acs-ctf.jpg" },
-      { name: "Training in progress", issuer: "Training provider", inProgress: true },
-    ],
-    posts: [
-      { title: "A field note", tag: "Research", excerpt: "A short summary.", content: '<h2>A finding</h2><p>Some <strong>details</strong>.</p><pre><code>print("hello")</code></pre><img src="/profile.png" onerror="window.injected=true"><script>window.injected=true</script><a href="javascript:alert(1)">unsafe</a>' },
-      { title: "Unpublished", published: false },
-    ],
+// Fails the test on any console error, uncaught exception, CSP or Trusted Types violation.
+function watchErrors(page) {
+  const errors = [];
+  page.on("console", m => {
+    if (m.type() === "error" || /Content Security Policy|TrustedHTML|Trusted Type/i.test(m.text())) errors.push(m.text());
   });
-  await page.goto("/");
-  await expect(page.locator("#project-list a")).toHaveCount(1);
-  await expect(page.locator("#project-list article")).toHaveCount(1);
-  await expect(page.locator("#credential-list a[data-image]")).toHaveCount(6);
-  await expect(page.locator("[data-cms-certificate]")).toHaveCount(2);
-  await expect(page.getByText("Training in progress", { exact: true })).toBeVisible();
-  await expect(page.getByText("Unpublished", { exact: true })).toHaveCount(0);
-  const note = page.getByRole("button", { name: /A field note/ });
-  await note.focus();
-  await page.keyboard.press("Enter");
-  await expect(page.getByRole("dialog", { name: "A field note" })).toBeVisible();
-  await expect(page.locator(".article-body strong")).toHaveText("details");
-  await expect(page.locator(".article-body script, .article-body [onerror], .article-body a[href^='javascript:']")).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Copy code" })).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(page.locator("#article-dialog")).not.toBeVisible();
-  await expect(note).toBeFocused();
-});
+  page.on("pageerror", e => errors.push(String(e)));
+  return errors;
+}
 
-test("all local certificates open, close with Escape, and restore keyboard focus", async ({ page }) => {
-  await mockContent(page);
-  await page.goto("/");
-  for (const certificate of await page.locator("#credential-list a[data-image]").all()) {
-    await certificate.click();
-    await expect(page.locator("#certificate-dialog")).toBeVisible();
-    await expect(page.locator("#certificate-image")).toBeVisible();
-    await expect.poll(() => page.locator("#certificate-image").evaluate(image => image.complete && image.naturalWidth > 0)).toBeTruthy();
-    await page.keyboard.press("Escape");
-    await expect(certificate).toBeFocused();
-  }
-});
+async function noHorizontalOverflow(page) {
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(overflow).toBeLessThanOrEqual(0);
+}
 
-test("contact form validates input, contains focus, sends the expected payload, and reports success", async ({ page }) => {
-  await mockContent(page);
-  let submitted;
-  await page.route("**/api/contact", async route => {
-    submitted = route.request().postDataJSON();
-    await route.fulfill({ json: { ok: true } });
+test.describe("delivery", () => {
+  test("ships prerendered, script-free markup with strict security headers", async ({ request }) => {
+    const res = await request.get("/");
+    expect(res.status()).toBe(200);
+    const csp = res.headers()["content-security-policy"];
+    expect(csp).toContain("script-src 'self'");
+    expect(csp).toContain("require-trusted-types-for 'script'");
+    expect(csp).toContain("frame-ancestors 'none'");
+    expect(res.headers()["x-content-type-options"]).toBe("nosniff");
+    expect(res.headers()["x-frame-options"]).toBe("DENY");
+
+    const html = await res.text();
+    expect(html).not.toMatch(/<script(?![^>]*\bsrc=)[^>]*>/i);
+    expect(html).not.toMatch(/\son[a-z]+=/i);
+    expect(html).not.toContain("<!--app-->");
+    expect(html).toContain(snapshot.profile.role.replace("&", "&amp;"));
+    for (const cert of snapshot.certs) expect(html).toContain(cert.name.replace("&", "&amp;"));
+    for (const project of snapshot.projects) expect(html).toContain(project.title.replace("&", "&amp;"));
   });
-  await page.goto("/");
-  const trigger = page.locator("[data-open-contact]");
-  await trigger.click();
-  await expect(page.getByLabel("Your email", { exact: true })).toBeFocused();
-  await page.getByRole("button", { name: "Send message", exact: true }).click();
-  expect(submitted).toBeUndefined();
-  await page.getByLabel("Your email", { exact: true }).fill("visitor@example.org");
-  await page.getByLabel("Your message", { exact: true }).fill("   ");
-  await page.getByRole("button", { name: "Send message", exact: true }).click();
-  await expect(page.locator("#contact-status")).toHaveText("Please enter your email and a message.");
-  await page.getByLabel("Your message", { exact: true }).fill("A security consultation.");
-  for (let index = 0; index < 8; index++) {
-    await page.keyboard.press("Tab");
-    expect(await page.locator("#contact-dialog").evaluate(dialog => dialog.contains(document.activeElement))).toBeTruthy();
-  }
-  await page.getByRole("button", { name: "Send message", exact: true }).click();
-  await expect(page.locator("#contact-status")).toContainText("Message sent.");
-  expect(submitted).toEqual({ email: "visitor@example.org", message: "A security consultation." });
-  await expect(page.getByLabel("Your message", { exact: true })).toHaveValue("");
-  await page.keyboard.press("Escape");
-  await expect(trigger).toBeFocused();
-});
 
-test("failed contact requests preserve the draft and allow a retry", async ({ page }) => {
-  await mockContent(page);
-  await page.route("**/api/contact", route => route.fulfill({ status: 503, body: "Unavailable" }));
-  await page.goto("/");
-  await page.locator("[data-open-contact]").click();
-  await page.getByLabel("Your email", { exact: true }).fill("visitor@example.org");
-  await page.getByLabel("Your message", { exact: true }).fill("Please get in touch.");
-  await page.getByRole("button", { name: "Send message", exact: true }).click();
-  await expect(page.locator("#contact-status")).toContainText("couldn't be sent");
-  await expect(page.getByLabel("Your message", { exact: true })).toHaveValue("Please get in touch.");
-  await expect(page.locator("#send-button")).toBeEnabled();
-  await expect(page.locator(".direct-email a")).toHaveAttribute("href", "mailto:abutazure@gmail.com");
-});
+  test("unknown paths get a real 404 page without scripts", async ({ request }) => {
+    const res = await request.get("/does-not-exist");
+    expect(res.status()).toBe(404);
+    const html = await res.text();
+    expect(html).toContain("This page doesn't exist.");
+    expect(html).not.toMatch(/<script/i);
+  });
 
-test("failed CMS fetch leaves useful static content and reports that updates are unavailable", async ({ page }) => {
-  await page.route("**/api/all", route => route.abort());
-  await page.goto("/");
-  await expect(page.locator("#project-status")).toContainText("Live updates are unavailable");
-  await expect(page.locator("#project-list a")).toHaveCount(2);
-  await expect(page.locator("#post-list a")).toHaveCount(1);
-  await expect(page.locator("#credential-list a[data-image]")).toHaveCount(5);
-  await expect(page.locator("#cv-link")).toBeHidden();
-});
-
-test("an empty live CMS response replaces removed cached projects and posts with the curated selection", async ({ page }) => {
-  await page.addInitScript(() => sessionStorage.setItem("mycyber-editorial-v1", JSON.stringify({
-    timestamp: Date.now(),
-    data: {
-      projects: [{ title: "Removed project", link: "https://example.org" }],
-      posts: [{ title: "Removed post" }],
-      certs: [],
-    },
-  })));
-  await mockContent(page);
-  await page.goto("/");
-  await expect(page.locator("#project-list")).not.toContainText("Removed project");
-  await expect(page.locator("#post-list")).not.toContainText("Removed post");
-  await expect(page.locator("#project-list a")).toHaveCount(2);
-  await expect(page.locator("#post-list a")).toHaveCount(1);
-});
-
-for (const width of [320, 390, 768, 1440]) {
-  test(`visitor layout and navigation work at ${width}px`, async ({ page }) => {
-    const errors = [];
-    page.on("pageerror", error => errors.push(error.message));
-    await page.setViewportSize({ width, height: 960 });
-    await mockContent(page);
-    await page.goto("/");
-    await page.evaluate(() => document.fonts.ready);
-    await page.locator(".credential-preview img").evaluateAll(images => {
-      images.forEach(image => { image.loading = "eager"; });
-    });
-    await expect.poll(() => page.locator(".credential-preview img").evaluateAll(images =>
-      images.every(image => image.complete && image.naturalWidth > 0))).toBeTruthy();
-    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
-    const brokenAnchors = await page.locator('a[href^="#"]').evaluateAll(links =>
-      links.filter(link => !document.getElementById(link.hash.slice(1))).map(link => link.hash));
-    expect(brokenAnchors).toEqual([]);
-    if (width <= 760) {
-      const menu = page.getByRole("button", { name: "Menu" });
-      await expect(page.locator("#site-nav")).toBeHidden();
-      await menu.click();
-      await expect(menu).toHaveAttribute("aria-expanded", "true");
-      await page.locator("#site-nav a[href='#certs']").click();
-      await expect(menu).toHaveAttribute("aria-expanded", "false");
-      await expect(page).toHaveURL(/#certs$/);
-      await expect.poll(() => page.locator("#certs").evaluate(element => Math.round(element.getBoundingClientRect().top))).toBeGreaterThanOrEqual(72);
-      await menu.click();
-      await page.keyboard.press("Escape");
-      await expect(menu).toBeFocused();
-    } else {
-      await page.locator("#site-nav a[href='#skills']").click();
-      await expect(page).toHaveURL(/#skills$/);
+  test("source files and headers file are not served", async ({ request }) => {
+    for (const path of ["/_headers", "/src/main.tsx", "/package.json", "/content.json", "/.git/config"]) {
+      expect((await request.get(path)).status(), path).toBe(404);
     }
+  });
+});
 
-    await page.locator(".expertise-item").nth(1).locator("summary").click();
-    await expect(page.locator(".expertise-item").nth(1)).toHaveAttribute("open", "");
-    await page.locator("[data-open-contact]").click();
-    const bounds = await page.locator("#contact-dialog").boundingBox();
-    expect(bounds.x).toBeGreaterThanOrEqual(0);
-    expect(bounds.x + bounds.width).toBeLessThanOrEqual(width);
-    await page.keyboard.press("Escape");
-    expect(errors).toEqual([]);
-    if (process.env.PORTFOLIO_SCREENSHOTS_DIR && [390, 1440].includes(width)) {
+for (const [name, viewport] of [["desktop", DESKTOP], ["phone", PHONE]]) {
+  test.describe(`${name} page`, () => {
+    test.use({ viewport, ...(name === "phone" ? { isMobile: true, hasTouch: true } : {}) });
+
+    test("hydrates cleanly and matches the published content", async ({ page }) => {
+      const errors = watchErrors(page);
+      await mockApi(page);
       await page.goto("/");
-      await page.evaluate(() => document.fonts.ready);
-      await page.locator(".credential-preview img").evaluateAll(images => {
-        images.forEach(image => { image.loading = "eager"; });
-      });
-      await expect.poll(() => page.locator(".credential-preview img").evaluateAll(images =>
-        images.every(image => image.complete && image.naturalWidth > 0))).toBeTruthy();
-      await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
-      await page.screenshot({ path: path.join(process.env.PORTFOLIO_SCREENSHOTS_DIR, `portfolio-${width}.png`), fullPage: true });
-      await page.screenshot({ path: path.join(process.env.PORTFOLIO_SCREENSHOTS_DIR, `portfolio-${width}-hero.png`) });
-    }
+      const p = snapshot.profile;
+      await expect(page.locator(".hero__role")).toHaveText(p.role);
+      await expect(page.locator(".hero__bio")).toHaveText(p.bio);
+      await expect(page.locator(".about__text p")).toHaveText(p.about.split(/\n\s*\n/));
+      await expect(page.locator(".contact__lede")).toHaveText(p.availability);
+      await expect(page.locator(".contact__email")).toHaveAttribute("href", `mailto:${p.email}`);
+      await expect(page.locator(".identity__handle")).toHaveText(p.handle);
+      await expect(page.locator(".projects > li")).toHaveCount(snapshot.projects.length);
+      await expect(page.locator(".posts > li")).toHaveCount(snapshot.posts.filter(x => x.published !== false).length);
+      await expect(page.locator(".cert-item")).toHaveCount(snapshot.certs.length);
+      await expect(page.locator('[data-stat="certs"], .facts__item').filter({ hasText: "Certifications" }).locator("dd")).toHaveText(
+        String(snapshot.certs.filter(c => !c.inProgress).length),
+      );
+      await expect(page.locator("footer")).toContainText(String(new Date().getFullYear()));
+      await noHorizontalOverflow(page);
+      await page.waitForLoadState("networkidle");
+      expect(errors).toEqual([]);
+    });
+
+    test("every social link points at the profile's destinations and opens safely", async ({ page }) => {
+      await mockApi(page);
+      await page.goto("/");
+      for (const link of await page.locator('a[target="_blank"]').all()) {
+        await expect(link).toHaveAttribute("rel", /noopener/);
+        await expect(link).toHaveAttribute("rel", /noreferrer/);
+      }
+      await expect(page.locator(".quick a[aria-label=GitHub]")).toHaveAttribute("href", snapshot.profile.github);
+      await expect(page.locator(".quick a[aria-label=LinkedIn]")).toHaveAttribute("href", snapshot.profile.linkedin);
+    });
+
+    test("every certificate image loads", async ({ page, request }) => {
+      await mockApi(page);
+      await page.goto("/");
+      for (const cert of snapshot.certs) {
+        for (const url of [cert.imageUrl, cert.thumbUrl].filter(Boolean)) {
+          const res = await request.get(url);
+          expect(res.status(), url).toBe(200);
+          expect(res.headers()["content-type"], url).toMatch(/^image\//);
+        }
+      }
+    });
   });
 }
 
-test("touch visitors can move between sections, inspect work, and reach the entire contact form", async ({ browser }) => {
-  const context = await browser.newContext({
-    viewport: { width: 390, height: 844 },
-    isMobile: true,
-    hasTouch: true,
-    deviceScaleFactor: 2,
-  });
-  const page = await context.newPage();
-  await mockContent(page);
-  await page.goto("http://127.0.0.1:4173");
-  await page.getByRole("button", { name: "Menu" }).tap();
-  await page.locator('#site-nav a[href="#projects"]').tap();
-  await expect(page.getByRole("button", { name: "Menu" })).toHaveAttribute("aria-expanded", "false");
-  await page.locator('[data-case-study="cohort"]').tap();
-  await expect(page.locator("#case-dialog")).toBeVisible();
-  await page.getByRole("button", { name: "Close project overview" }).tap();
-  await page.locator("[data-open-contact]").tap();
-  await page.getByLabel("Your message", { exact: true }).fill("Touch-device inquiry.");
-  await page.getByRole("button", { name: "Close message form" }).tap();
-  await expect(page.locator("#contact-dialog")).not.toBeVisible();
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
-  await context.close();
-});
+test.describe("certifications on desktop", () => {
+  test.use({ viewport: DESKTOP });
 
-test("content and credential source links remain available without JavaScript", async ({ browser }) => {
-  const context = await browser.newContext({ javaScriptEnabled: false });
-  const page = await context.newPage();
-  await page.goto("http://127.0.0.1:4173");
-  await expect(page.getByRole("heading", { name: "Security is in the details." })).toBeVisible();
-  await expect(page.locator("#project-list a")).toHaveCount(2);
-  await page.locator(".expertise-item").nth(1).locator("summary").click();
-  await expect(page.locator(".expertise-item").nth(1)).toHaveAttribute("open", "");
-  await expect(page.locator("[data-email]").first()).toHaveAttribute("href", "mailto:abutazure@gmail.com");
-  await expect(page.locator("#credential-list a[data-image]")).toHaveCount(5);
-  await page.setViewportSize({ width: 390, height: 844 });
-  await expect(page.locator("#site-nav")).toBeVisible();
-  await context.close();
-});
+  test("list, keyboard selection, filters and the full-size viewer", async ({ page }) => {
+    const errors = watchErrors(page);
+    await mockApi(page);
+    await page.goto("/#certifications");
+    const items = page.locator(".cert-item");
+    const detail = page.locator(".cert-detail__title");
+    await expect(detail).toHaveText(snapshot.certs[0].name);
 
-test("reduced motion preference disables smooth scrolling", async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  await mockContent(page);
-  await page.goto("/");
-  expect(await page.evaluate(() => getComputedStyle(document.documentElement).scrollBehavior)).toBe("auto");
-  await expect(page.locator(".arrived")).toHaveCount(0);
-});
+    await items.nth(0).focus();
+    await page.keyboard.press("ArrowDown");
+    await expect(detail).toHaveText(snapshot.certs[1].name);
+    await expect(items.nth(1)).toBeFocused();
+    await expect(items.nth(1)).toHaveAttribute("aria-current", "true");
+    await page.keyboard.press("End");
+    await expect(detail).toHaveText(snapshot.certs.at(-1).name);
+    await page.keyboard.press("Home");
+    await expect(detail).toHaveText(snapshot.certs[0].name);
 
-test("project overviews keep scope honest and return focus without navigating away", async ({ page }) => {
-  await mockContent(page);
-  await page.goto("/");
-  for (const [slug, title, repository] of [
-    ["cohort", "Cohort. Following the chain.", "HTB-Cohort"],
-    ["trotro", "Trotro Connect. A clearer commute.", "TrotroConnect"],
-  ]) {
-    const trigger = page.locator(`[data-case-study="${slug}"]`);
-    await trigger.focus();
-    await page.keyboard.press("Enter");
-    const dialog = page.getByRole("dialog", { name: title });
-    await expect(dialog).toBeVisible();
-    await expect(dialog.getByRole("link")).toHaveAttribute("href", `https://github.com/1nt1m4cy/${repository}`);
-    await expect(dialog).toContainText(slug === "cohort" ? "lab writeup" : "independent prototype");
+    await items.nth(2).click();
+    await expect(detail).toHaveText(snapshot.certs[2].name);
+    await items.nth(2).click();
+    const viewer = page.locator("dialog.sheet--viewer");
+    await expect(viewer).toBeVisible();
+    await expect(viewer.locator(".sheet__meta")).toHaveText(`3 / ${snapshot.certs.length}`);
+    await expect
+      .poll(() => viewer.locator(".viewer__slide").nth(2).locator("img").evaluate(img => img.complete && img.naturalWidth > 0))
+      .toBeTruthy();
+    await page.keyboard.press("ArrowRight");
+    await expect(viewer.locator(".sheet__meta")).toHaveText(`4 / ${snapshot.certs.length}`);
     await page.keyboard.press("Escape");
-    await expect(trigger).toBeFocused();
+    await expect(viewer).toBeHidden();
+    await expect(detail).toHaveText(snapshot.certs[3].name);
+    await expect(items.nth(2)).toBeFocused();
+
+    const offensive = snapshot.certs.filter(c => c.category === "offensive");
+    await page.getByRole("button", { name: /^Offensive/ }).click();
+    await expect(page.getByRole("button", { name: /^Offensive/ })).toHaveAttribute("aria-pressed", "true");
+    await expect(items).toHaveCount(offensive.length);
+    await page.getByRole("button", { name: /^All/ }).click();
+    await expect(items).toHaveCount(snapshot.certs.length);
+
+    await page.locator(".cert-detail__actions").getByRole("button", { name: "View full size" }).click();
+    await expect(viewer).toBeVisible();
+    await viewer.getByRole("button", { name: "Close" }).click();
+    await expect(viewer).toBeHidden();
+    expect(errors).toEqual([]);
+  });
+
+  test("credential IDs can be copied", async ({ page }) => {
+    await page.addInitScript(() => {
+      window.__copied = [];
+      Object.defineProperty(navigator, "clipboard", { value: { writeText: async t => void window.__copied.push(t) } });
+    });
+    await mockApi(page);
+    await page.goto("/#certifications");
+    const withId = snapshot.certs.findLastIndex(c => c.credentialId);
+    expect(withId).toBeGreaterThan(0);
+    await page.locator(".cert-item").nth(withId).click();
+    await expect(page.locator(".cert-detail__title")).toHaveText(snapshot.certs[withId].name);
+    await page.getByRole("button", { name: "Copy credential ID" }).click();
+    await expect(page.getByRole("button", { name: "Copied" })).toBeVisible();
+    await expect(page.getByRole("status").filter({ hasText: "Credential ID copied" })).toBeAttached();
+    expect(await page.evaluate(() => window.__copied)).toEqual([snapshot.certs[withId].credentialId]);
+    await expect(page.getByRole("button", { name: "Copy credential ID" })).toBeVisible({ timeout: 4000 });
+  });
+});
+
+test.describe("certifications on a phone", () => {
+  test.use({ viewport: PHONE, isMobile: true, hasTouch: true });
+
+  test("tapping a card opens the swipeable viewer", async ({ page }) => {
+    const errors = watchErrors(page);
+    await mockApi(page);
+    await page.goto("/#certifications");
+    await expect(page.locator(".cert-detail")).toBeHidden();
+    await page.locator(".cert-item").nth(1).tap();
+    const viewer = page.locator("dialog.sheet--viewer");
+    await expect(viewer).toBeVisible();
+    await expect(viewer.locator(".sheet__meta")).toHaveText(`2 / ${snapshot.certs.length}`);
+    await viewer.locator(".viewer__track").evaluate(el => el.scrollTo({ left: el.clientWidth * 2, behavior: "instant" }));
+    await expect(viewer.locator(".sheet__meta")).toHaveText(`3 / ${snapshot.certs.length}`);
+    const box = await viewer.boundingBox();
+    expect(box.width).toBeLessThanOrEqual(PHONE.width);
+    await viewer.getByRole("button", { name: "Close" }).tap();
+    await expect(viewer).toBeHidden();
+    await noHorizontalOverflow(page);
+    expect(errors).toEqual([]);
+  });
+
+  test("the tab bar follows the section in view", async ({ page }) => {
+    await mockApi(page);
+    await page.goto("/");
+    const tabbar = page.getByRole("navigation", { name: "Sections" });
+    await expect(tabbar).toBeVisible();
+    await tabbar.getByRole("link", { name: "Writeups" }).tap();
+    await expect(tabbar.getByRole("link", { name: "Writeups" })).toHaveAttribute("aria-current", "true");
+  });
+});
+
+test.describe("live content", () => {
+  test.use({ viewport: DESKTOP });
+
+  test("new CMS items appear, rich text is sanitised and unsafe URLs are dropped", async ({ page }) => {
+    const errors = watchErrors(page);
+    const live = clone();
+    live.certs.unshift({
+      id: "cert-new",
+      name: "Brand new credential",
+      issuer: "Example Academy",
+      date: "2026-12-01",
+      category: "appsec",
+      credentialId: "NEW-1",
+      verifyUrl: "javascript:alert(1)",
+      imageUrl: "/cert-acs-ctf.jpg",
+      thumbUrl: "/cert-acs-ctf-preview.webp",
+    });
+    live.posts.unshift({
+      id: "post-new",
+      title: "Fresh writeup",
+      slug: "fresh-writeup",
+      excerpt: "A new one.",
+      date: "2026-12-02",
+      tag: "Web",
+      content:
+        '<h2 id="x">Recon</h2><p>Found <strong>it</strong>. <a href="https://example.org/ref">ref</a> <a href="javascript:window.pwned=1">bad</a></p>' +
+        '<img src="/profile.webp" onerror="window.pwned=1"><script>window.pwned=1</script><iframe src="https://example.org"></iframe>' +
+        '<form action="https://evil.example"><input name="q"></form><svg><script>window.pwned=1</script></svg>',
+    });
+    live.projects[0].link = "javascript:alert(1)";
+    await mockApi(page, { content: live });
+    await page.goto("/");
+
+    await expect(page.locator(".cert-item").first()).toContainText("Brand new credential");
+    await expect(page.locator(".facts__item").filter({ hasText: "Certifications" }).locator("dd")).toHaveText(
+      String(live.certs.filter(c => !c.inProgress).length),
+    );
+    await page.locator(".cert-item").first().click();
+    await expect(page.locator(".cert-detail__title")).toHaveText("Brand new credential");
+    await expect(page.locator(".cert-detail").getByRole("link", { name: /Verify/ })).toHaveCount(0);
+
+    await page.getByRole("button", { name: "Fresh writeup" }).click();
+    const reader = page.getByRole("dialog", { name: "Fresh writeup" });
+    await expect(reader).toBeVisible();
+    await expect(page).toHaveURL(/\?post=fresh-writeup$/);
+    const body = reader.locator(".reader__content");
+    await expect(body.locator("strong")).toHaveText("it");
+    await expect(body.locator("script, iframe, form, input, svg, [onerror], [id], a[href^='javascript:']")).toHaveCount(0);
+    await expect(body.locator('a[href="https://example.org/ref"]')).toHaveAttribute("rel", "noopener noreferrer");
+    expect(await page.evaluate(() => window.pwned)).toBeUndefined();
+    await page.keyboard.press("Escape");
+    await expect(reader).toBeHidden();
+    await expect(page).not.toHaveURL(/post=/);
+
+    await page.locator(".projects .row__link").first().click();
+    const projectReader = page.getByRole("dialog", { name: live.projects[0].title });
+    await expect(projectReader).toBeVisible();
+    await expect(projectReader.locator(".reader__actions a")).toHaveCount(0);
+    expect(await page.evaluate(() => window.pwned)).toBeUndefined();
+    // DOMPurify parses the hostile markup in an inert document; Chrome still applies
+    // the page CSP there and reports the onerror attribute as blocked. Nothing else may fail.
+    expect(errors.filter(e => !/^Executing inline event handler .* The action has been blocked\.$/.test(e))).toEqual([]);
+  });
+
+  test("a writeup deep link opens the reader", async ({ page }) => {
+    const live = clone();
+    live.posts.unshift({ id: "p2", title: "Linked writeup", slug: "linked", date: "2026-12-03", content: "<p>Deep linked body.</p>" });
+    await mockApi(page, { content: live });
+    await page.goto("/?post=linked");
+    await expect(page.getByRole("dialog", { name: "Linked writeup" })).toBeVisible();
+    await expect(page.locator(".reader__content")).toHaveText("Deep linked body.");
+  });
+
+  test("a deep link to a missing writeup is dropped once live content settles", async ({ page }) => {
+    await mockApi(page);
+    await page.goto("/?post=no-such-post");
+    await expect(page).toHaveURL(/\/$/);
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  });
+
+  test("a malformed API response keeps the published snapshot", async ({ page }) => {
+    const errors = watchErrors(page);
+    await page.route("**/api/all", r => r.fulfill({ body: "<html>oops</html>", contentType: "text/html", headers: cors }));
+    await page.goto("/");
+    await page.waitForLoadState("networkidle");
+    await expect(page.locator(".cert-item")).toHaveCount(snapshot.certs.length);
+    expect(errors).toEqual([]);
+  });
+});
+
+test.describe("contact form", () => {
+  test.use({ viewport: DESKTOP });
+
+  const fill = async (page, { name = "Ada", email = "ada@example.org", message = "I'd like a web application test." } = {}) => {
+    await page.getByRole("textbox", { name: "Name" }).fill(name);
+    await page.getByRole("textbox", { name: "Email" }).fill(email);
+    await page.getByRole("textbox", { name: "Message" }).fill(message);
+  };
+
+  test("validates before sending", async ({ page }) => {
+    const posted = await mockApi(page);
+    await page.goto("/#contact");
+    await page.getByRole("button", { name: "Send message" }).click();
+    await expect(page.locator("#c-email-err")).toBeVisible();
+    await expect(page.getByRole("textbox", { name: "Email" })).toBeFocused();
+    await expect(page.getByRole("textbox", { name: "Email" })).toHaveAttribute("aria-invalid", "true");
+    await fill(page, { email: "not-an-email", message: "short" });
+    await page.getByRole("button", { name: "Send message" }).click();
+    await expect(page.locator("#c-email-err")).toHaveText("That email address doesn't look right.");
+    await expect(page.locator("#c-message-err")).toBeVisible();
+    expect(posted).toEqual([]);
+  });
+
+  test("sends and confirms", async ({ page }) => {
+    const posted = await mockApi(page);
+    await page.goto("/#contact");
+    await fill(page);
+    await page.getByLabel("What is it about?").selectOption("Training or speaking");
+    await page.getByRole("button", { name: "Send message" }).click();
+    await expect(page.locator(".form__status")).toHaveText("Thanks, your message is in. I'll reply by email.");
+    expect(posted).toEqual([{ name: "Ada", email: "ada@example.org", topic: "Training or speaking", message: "I'd like a web application test.", website: "" }]);
+    await expect(page.getByRole("textbox", { name: "Message" })).toHaveValue("");
+  });
+
+  for (const [label, contact, expected] of [
+    ["rate limited", { status: 429, json: { error: "Too many requests" } }, /Too many messages/],
+    ["rejected", { status: 400, json: { error: "Message must be at least 10 characters" } }, /Message must be at least 10 characters/],
+    ["offline", { abort: true }, /Couldn't reach the server/],
+  ]) {
+    test(`explains a ${label} response`, async ({ page }) => {
+      await mockApi(page, { contact });
+      await page.goto("/#contact");
+      await fill(page);
+      await page.getByRole("button", { name: "Send message" }).click();
+      await expect(page.locator(".form__status")).toHaveText(expected);
+      await expect(page.getByRole("textbox", { name: "Message" })).not.toHaveValue("");
+    });
   }
 });
-
-test("a late empty CMS response preserves the project opener for focus restoration", async ({ page }) => {
-  let releaseContent;
-  const contentReady = new Promise(resolve => { releaseContent = resolve; });
-  await page.route("**/api/all", async route => {
-    await contentReady;
-    await route.fulfill({ json: emptyContent });
-  });
-  await page.goto("/");
-  const trigger = page.locator('[data-case-study="cohort"]');
-  await trigger.click();
-  await expect(page.locator("#case-dialog")).toBeVisible();
-  const response = page.waitForResponse("**/api/all");
-  releaseContent();
-  await response;
-  await expect.poll(() => page.evaluate(() => sessionStorage.getItem("mycyber-editorial-v1"))).not.toBeNull();
-  await page.keyboard.press("Escape");
-  await expect(trigger).toBeFocused();
-});
-
-test("credential gallery supports buttons, arrow keys, wraparound, and original downloads", async ({ page }) => {
-  await mockContent(page, {
-    ...emptyContent,
-    certs: [{ name: "Additional training", issuer: "Training provider", imageUrl: "/cert-acs-ctf.jpg" }],
-  });
-  await page.goto("/");
-  const trigger = page.locator("#credential-list a[data-image]").first();
-  await trigger.click();
-  await expect(page.locator("#certificate-position")).toHaveText("01 / 06");
-  await page.getByRole("button", { name: "Next certificate" }).click();
-  await expect(page.locator("#certificate-title")).toHaveText("Ethical Hacker");
-  await expect(page.locator("#certificate-original")).toHaveAttribute("href", "./cert-ethical-hacker.png");
-  await page.keyboard.press("ArrowLeft");
-  await page.keyboard.press("ArrowLeft");
-  await expect(page.locator("#certificate-title")).toHaveText("Additional training");
-  await expect(page.locator("#certificate-position")).toHaveText("06 / 06");
-  await page.keyboard.press("ArrowRight");
-  await expect(page.locator("#certificate-position")).toHaveText("01 / 06");
-  await page.keyboard.press("Escape");
-  await expect(trigger).toBeFocused();
-});
-
-test("a broken credential image offers the original link and the gallery can recover", async ({ page }) => {
-  await mockContent(page);
-  await page.route("**/cert-mastercard.jpg", route => route.abort());
-  await page.goto("/");
-  await page.locator("#credential-list a[data-image]").first().click();
-  await expect(page.locator("#certificate-error")).toBeVisible();
-  await expect(page.locator("#certificate-original")).toHaveAttribute("href", "./cert-mastercard.jpg");
-  await page.getByRole("button", { name: "Next certificate" }).click();
-  await expect(page.locator("#certificate-error")).toBeHidden();
-  await expect(page.locator("#certificate-image")).toBeVisible();
-  await expect.poll(() => page.locator("#certificate-image").evaluate(image => image.complete && image.naturalWidth > 0)).toBeTruthy();
-});
-
-test("copy email uses the CMS address and reports clipboard failure honestly", async ({ page }) => {
-  await mockContent(page, { ...emptyContent, profile: { email: "hello@example.org" } });
-  await page.addInitScript(() => {
-    window.copiedText = "";
-    Object.defineProperty(navigator, "clipboard", { configurable: true, value: {
-      writeText: async text => { window.copiedText = text; },
-    } });
-  });
-  await page.goto("/");
-  await page.getByRole("button", { name: "Copy email address" }).click();
-  await expect(page.locator("#copy-status")).toHaveText("Email address copied.");
-  expect(await page.evaluate(() => window.copiedText)).toBe("hello@example.org");
-  await page.evaluate(() => {
-    navigator.clipboard.writeText = async () => { throw new Error("Permission denied"); };
-  });
-  await page.getByRole("button", { name: "Copy email address" }).click();
-  await expect(page.locator("#copy-status")).toContainText("Couldn't copy.");
-  await expect(page.locator(".contact-email")).toHaveAttribute("href", "mailto:hello@example.org");
-});
-
-test("contact topics preserve typed drafts and include context in the existing API message field", async ({ page }) => {
-  await mockContent(page);
-  let submitted;
-  await page.route("**/api/contact", async route => {
-    submitted = route.request().postDataJSON();
-    await route.fulfill({ json: { ok: true } });
-  });
-  await page.goto("/");
-  await page.locator("[data-open-contact]").click();
-  await page.getByLabel("Your email", { exact: true }).fill("visitor@example.org");
-  await page.getByLabel("Your message", { exact: true }).fill("Please assess our application.");
-  await page.getByText("Security assessment", { exact: true }).click();
-  await expect(page.getByLabel("Your message", { exact: true })).toHaveValue("Please assess our application.");
-  await page.keyboard.press("Escape");
-  await page.locator("[data-open-contact]").click();
-  await expect(page.getByRole("radio", { name: "Security assessment" })).toBeChecked();
-  await page.getByRole("button", { name: "Send message", exact: true }).click();
-  await expect(page.locator("#contact-status")).toContainText("Message sent.");
-  expect(submitted).toEqual({
-    email: "visitor@example.org",
-    message: "Regarding: Security assessment\n\nPlease assess our application.",
-  });
-  await expect(page.getByRole("radio", { name: "Say hello" })).toBeChecked();
-});
-
-test("reading progress reaches the bottom and reacts to resized content", async ({ page }) => {
-  await mockContent(page);
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto("/");
-  const progress = () => page.locator("#reading-progress").evaluate(element =>
-    new DOMMatrixReadOnly(getComputedStyle(element).transform).a);
-  await expect.poll(progress).toBe(0);
-  await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
-  await expect.poll(progress).toBeCloseTo(1, 2);
-  await page.evaluate(() => {
-    document.querySelectorAll(".expertise-item").forEach(item => { item.open = true; });
-    scrollTo(0, document.documentElement.scrollHeight / 2);
-  });
-  await expect.poll(progress).toBeLessThan(1);
-  await expect.poll(progress).toBeGreaterThan(0);
-});
-
-for (const width of [320, 390, 1440]) {
-  test(`new project and gallery dialogs fit at ${width}px without hidden content`, async ({ page }) => {
-    await mockContent(page);
-    await page.setViewportSize({ width, height: 844 });
-    await page.goto("/");
-    await page.locator('[data-case-study="trotro"]').click();
-    await expect(page.locator("#case-dialog")).toBeVisible();
-    expect(await page.locator("#case-dialog").evaluate(element => element.scrollWidth <= element.clientWidth)).toBeTruthy();
-    await page.locator("#case-dialog a").scrollIntoViewIfNeeded();
-    await expect(page.locator("#case-dialog a")).toBeInViewport();
-    await page.keyboard.press("Escape");
-    await page.locator("#credential-list a[data-image]").first().click();
-    expect(await page.locator("#certificate-dialog").evaluate(element => element.scrollWidth <= element.clientWidth)).toBeTruthy();
-    await page.getByRole("button", { name: "Next certificate" }).click();
-    await expect(page.locator("#certificate-title")).toHaveText("Ethical Hacker");
-  });
-}
