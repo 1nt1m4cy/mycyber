@@ -131,6 +131,33 @@ for (const [name, viewport] of [["desktop", DESKTOP], ["phone", PHONE]]) {
       expect(errors).toEqual([]);
     });
 
+    test("loads only the correctly proportioned portrait for the screen", async ({ page }) => {
+      const portraits = [];
+      page.on("request", request => {
+        const path = new URL(request.url()).pathname;
+        if (["/profile.webp", "/profile-640.webp", "/avatar-1nt1m4cy.webp"].includes(path)) portraits.push(path);
+      });
+      await mockApi(page);
+      await page.goto("/");
+      const photo = page.locator(".hero__portrait img");
+      await expect(photo).toHaveAccessibleName(`Portrait of ${snapshot.profile.name}`);
+      const image = await photo.evaluate(async img => {
+        await img.decode();
+        const rect = img.getBoundingClientRect();
+        return {
+          source: new URL(img.currentSrc).pathname,
+          naturalRatio: img.naturalWidth / img.naturalHeight,
+          renderedRatio: rect.width / rect.height,
+        };
+      });
+      const expected = name === "phone" ? "/avatar-1nt1m4cy.webp" : "/profile-640.webp";
+      expect(image.source).toBe(expected);
+      expect(image.naturalRatio).toBeCloseTo(name === "phone" ? 1 : 4 / 5, 2);
+      expect(image.renderedRatio).toBeCloseTo(image.naturalRatio, 2);
+      expect(portraits).toEqual([expected]);
+      await noHorizontalOverflow(page);
+    });
+
     test("every social link points at the profile's destinations and opens safely", async ({ page }) => {
       await mockApi(page);
       await page.goto("/");

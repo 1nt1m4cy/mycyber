@@ -23,6 +23,12 @@ Replace that file, or upload a new PDF in the admin, to change what visitors get
 clear the URL in the admin to hide the buttons. The PDF is public, so keep
 private details such as a phone number out of it.
 
+The hero portrait has two 4:5 WebP sizes (`public/profile-640.webp` and
+`public/profile.webp`) and a separate square headshot for phones
+(`public/avatar-1nt1m4cy.webp`). Update all three together, preserve the
+transparent backdrop, and export without camera metadata. The browser selects
+one size for its viewport and pixel density.
+
 Link previews use the title and description in `index.html` and
 `public/signature-preview.jpg`, the About signature artwork centered on a
 1200x630 canvas so square thumbnails keep the full signature. Chat and social

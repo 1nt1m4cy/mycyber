@@ -76,7 +76,16 @@ export function Hero({ data }: { data: Content }) {
         <figure className="hero__portrait">
           <picture>
             <source media="(max-width: 47.99rem)" srcSet="/avatar-1nt1m4cy.webp" width={360} height={360} />
-            <img src="/profile.webp" width={788} height={976} alt={`Portrait of ${profile.name}`} fetchPriority="high" decoding="async" />
+            <img
+              src="/profile.webp"
+              srcSet="/profile-640.webp 640w, /profile.webp 1240w"
+              sizes="(min-width: 144rem) 620px, (min-width: 112.5rem) 558px, (min-width: 82rem) 496px, 42vw"
+              width={1240}
+              height={1550}
+              alt={`Portrait of ${profile.name}`}
+              fetchPriority="high"
+              decoding="async"
+            />
           </picture>
         </figure>
       </div>
