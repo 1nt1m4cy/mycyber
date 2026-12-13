@@ -122,6 +122,40 @@ for (const [name, viewport] of [["desktop", DESKTOP], ["phone", PHONE]]) {
       if (name === "phone") await expect(twitter.getByText("Twitter")).toBeVisible();
     });
 
+    test("the CV is offered from the hero, about and contact sections and downloads as a PDF", async ({ page, request }) => {
+      await mockApi(page);
+      await page.goto("/");
+      const file = snapshot.profile.cvUrl;
+      expect(file).toBe("/Osman-Mohammed-Abutazure-CV.pdf");
+      for (const area of [".hero__actions", "#about", ".contact__links"]) {
+        const link = page.locator(area).getByRole("link", { name: "Download CV" });
+        await expect(link).toBeVisible();
+        await expect(link).toHaveAttribute("href", file);
+        await expect(link).toHaveAttribute("download", file.slice(1));
+      }
+      const res = await request.get(file);
+      expect(res.status()).toBe(200);
+      expect(res.headers()["content-type"]).toMatch(/application\/pdf/);
+      expect((await res.body()).subarray(0, 5).toString()).toBe("%PDF-");
+      await noHorizontalOverflow(page);
+    });
+
+    test("hovering a social shows the logo's real colours", async ({ page }) => {
+      test.skip(name === "phone", "hover styling applies to pointer devices");
+      await mockApi(page);
+      await page.goto("/");
+      for (const [label, glyph] of [["GitHub", "rgb(24, 23, 23)"], ["LinkedIn", "rgb(10, 102, 194)"], ["Twitter", "rgb(0, 0, 0)"]]) {
+        const link = page.locator(`.quick a[aria-label=${label}]`);
+        await link.hover();
+        await expect(link).toHaveCSS("background-color", "rgb(255, 255, 255)");
+        await expect(link.locator("svg")).toHaveCSS("color", glyph);
+      }
+      const contact = page.locator(".contact__links a", { hasText: "LinkedIn" });
+      await contact.scrollIntoViewIfNeeded();
+      await contact.hover();
+      await expect(contact.locator(".plate")).toHaveCSS("color", "rgb(10, 102, 194)");
+    });
+
     test("every certificate image loads", async ({ page, request }) => {
       await mockApi(page);
       await page.goto("/");
@@ -316,8 +350,8 @@ test.describe("live content", () => {
     await mockApi(page, { content: live });
     await page.goto("/");
     await page.waitForLoadState("networkidle");
-    const cv = page.getByRole("link", { name: "Open CV" });
-    await expect(cv).toHaveCount(0);
+    const cv = page.locator("#about").getByRole("link", { name: "Download CV" });
+    await expect(cv).toHaveAttribute("href", "/Osman-Mohammed-Abutazure-CV.pdf");
 
     live.profile.cvUrl = "/new-cv.pdf";
     live.profile.available = false;
@@ -329,6 +363,7 @@ test.describe("live content", () => {
     });
     await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
     await expect(cv).toHaveAttribute("href", "/new-cv.pdf");
+    await expect(cv).toHaveAttribute("download", "new-cv.pdf");
     await expect(page.locator(".contact__lede")).toHaveCount(0);
     await expect(page.locator(".facts__item").filter({ hasText: "Case studies" }).locator("dd")).toHaveText("12+");
     await expect(page.locator(".cert-detail .cert-facts")).toContainText("2026");
@@ -339,7 +374,7 @@ test.describe("live content", () => {
     live.profile.cvUrl = "";
     live.posts[0].coverImage = "";
     await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
-    await expect(cv).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "Download CV" })).toHaveCount(0);
     await expect(row.locator("img")).toHaveCount(0);
   });
 

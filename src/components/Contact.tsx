@@ -1,9 +1,10 @@
 import { useRef, useState } from "react";
 import type { Profile } from "../lib/types";
 import { API_BASE } from "../lib/content";
-import { mailto } from "../lib/format";
+import { mailto, safeUrl } from "../lib/format";
 import { Icon } from "./Icon";
 import { socialLinks } from "./Hero";
+import { CvLink } from "./CvLink";
 
 type Field = "name" | "email" | "message";
 type Errors = Partial<Record<Field, string>>;
@@ -27,6 +28,7 @@ export function Contact({ profile }: { profile: Profile }) {
   const [status, setStatus] = useState<Status>({ state: "", text: "" });
   const form = useRef<HTMLFormElement>(null);
   const email = mailto(profile.email);
+  const cv = safeUrl(profile.cvUrl);
   const links = socialLinks(profile).filter(l => l.key === "github" || l.key === "linkedin");
 
   const onSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
@@ -97,16 +99,23 @@ export function Contact({ profile }: { profile: Profile }) {
               <Icon name="arrow" />
             </a>
           )}
-          {links.length > 0 && (
+          {(links.length > 0 || cv) && (
             <ul className="contact__links">
               {links.map(l => (
                 <li key={l.key}>
-                  <a href={l.href} target="_blank" rel="me noopener noreferrer">
-                    <Icon name={l.icon} />
+                  <a data-brand={l.key} href={l.href} target="_blank" rel="me noopener noreferrer">
+                    <span className="plate">
+                      <Icon name={l.icon} />
+                    </span>
                     {l.label}
                   </a>
                 </li>
               ))}
+              {cv && (
+                <li>
+                  <CvLink profile={profile} className="contact__cv" plate />
+                </li>
+              )}
             </ul>
           )}
         </div>

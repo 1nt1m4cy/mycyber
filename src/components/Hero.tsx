@@ -1,6 +1,7 @@
 import type { Content } from "../lib/types";
 import { mailto, safeUrl } from "../lib/format";
 import { stats } from "../lib/content";
+import { CvLink } from "./CvLink";
 import { Icon, type IconName } from "./Icon";
 
 export function socialLinks(profile: Content["profile"]) {
@@ -49,12 +50,14 @@ export function Hero({ data }: { data: Content }) {
             <a className="btn btn--ghost" href="#contact">
               Start a conversation
             </a>
+            <CvLink profile={profile} className="btn btn--ghost btn--dl" />
           </div>
           <ul className="quick" aria-label="Elsewhere">
             {socialLinks(profile).map(l => (
               <li key={l.key}>
                 <a
                   className="quick__btn"
+                  data-brand={l.key}
                   href={l.href}
                   aria-label={l.label}
                   {...(l.external ? { target: "_blank", rel: "me noopener noreferrer" } : {})}

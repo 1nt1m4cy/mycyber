@@ -82,6 +82,7 @@ p { text-wrap: pretty; }
   fill: none; stroke: currentColor; stroke-width: 1.75;
   stroke-linecap: round; stroke-linejoin: round;
 }
+.icon--filled { fill: currentColor; stroke: none; }
 
 .skip {
   position: fixed; left: 1rem; top: 1rem; z-index: 100;
@@ -108,6 +109,7 @@ p { text-wrap: pretty; }
 }
 .btn .icon { width: 1.125rem; height: 1.125rem; transition: transform 0.25s var(--ease); }
 .btn:hover .icon { transform: translateX(3px); }
+.btn--dl:hover .icon { transform: translateY(2px); }
 .btn:active { transform: scale(0.97); }
 .btn--accent { background: var(--mint); border-color: var(--mint); color: var(--ink); }
 .btn--accent:hover { background: var(--mint-hover); border-color: var(--mint-hover); }
@@ -209,6 +211,20 @@ p { text-wrap: pretty; }
 .quick__icon .icon { width: 1.25rem; height: 1.25rem; }
 .quick__label {
   position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
+}
+
+/* Brand colours. These are the networks' own marks, so they sit outside the
+   three-colour palette: the logo colour on the white plate each brand specifies. */
+[data-brand] { --plate: #fff; --brand: var(--ink); }
+[data-brand="github"] { --brand: #181717; }
+[data-brand="linkedin"] { --brand: #0a66c2; }
+[data-brand="twitter"] { --brand: #000; }
+[data-brand="email"] { --plate: var(--mint); }
+.quick__btn[data-brand]:is(:focus-visible, :active) { background: var(--plate); border-color: var(--plate); color: var(--brand); }
+.quick__btn[data-brand]:is(:focus-visible, :active) .quick__icon { color: var(--brand); }
+@media (hover: hover) {
+  .quick__btn[data-brand]:hover { background: var(--plate); border-color: var(--plate); color: var(--brand); }
+  .quick__btn[data-brand]:hover .quick__icon { color: var(--brand); }
 }
 
 .hero__portrait { justify-self: end; align-self: end; width: min(100%, 31rem); }
@@ -473,9 +489,21 @@ p { text-wrap: pretty; }
 .contact__email:hover { border-color: var(--mint); }
 .contact__email .icon { color: var(--mint); transition: transform 0.25s var(--ease); }
 .contact__email:hover .icon { transform: translateX(4px); }
-.contact__links { display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; margin-top: 2rem; }
-.contact__links a { display: inline-flex; align-items: center; gap: 0.5rem; color: var(--muted); font-weight: 500; transition: color 0.2s; }
+.contact__links { display: flex; flex-wrap: wrap; gap: 0.75rem 1.5rem; margin-top: 2rem; }
+.contact__links a { display: inline-flex; align-items: center; gap: 0.625rem; color: var(--muted); font-weight: 500; transition: color 0.2s; }
 .contact__links a:hover { color: var(--text); }
+.plate {
+  display: grid; place-items: center; width: 2.25rem; height: 2.25rem; border-radius: 999px;
+  border: 1px solid var(--line-strong); color: var(--muted);
+  transition: color 0.2s var(--ease), border-color 0.2s var(--ease), background-color 0.2s var(--ease);
+}
+.plate .icon { width: 1.0625rem; height: 1.0625rem; }
+.contact__links a:is(:focus-visible, :active) .plate { color: var(--text); border-color: var(--subtle); }
+.contact__links a[data-brand]:is(:focus-visible, :active) .plate { background: var(--plate); border-color: var(--plate); color: var(--brand); }
+@media (hover: hover) {
+  .contact__links a:hover .plate { color: var(--text); border-color: var(--subtle); }
+  .contact__links a[data-brand]:hover .plate { background: var(--plate); border-color: var(--plate); color: var(--brand); }
+}
 
 .form {
   display: grid; gap: 1.25rem;
@@ -706,9 +734,12 @@ dialog.sheet--viewer { width: min(76rem, calc(100vw - 3rem)); height: min(92vh, 
   .quick__icon { color: var(--mint); }
   .quick__icon .icon { width: 1.375rem; height: 1.375rem; }
   .quick__label { position: static; width: auto; height: auto; overflow: visible; clip: auto; font-size: 0.75rem; font-weight: 500; }
+  .quick__btn[data-brand]:is(:focus-visible, :active) .quick__label { color: var(--ink); }
+  @media (hover: hover) { .quick__btn[data-brand]:hover .quick__label { color: var(--ink); } }
   .hero__bio { order: 3; margin-top: 1.5rem; font-size: 1rem; max-width: 30rem; }
   .hero__actions { order: 4; display: grid; grid-template-columns: 1fr 1fr; width: 100%; margin-top: 1.5rem; gap: 0.625rem; }
   .hero__actions .btn { padding: 0 0.75rem; }
+  .hero__actions .btn--dl { grid-column: 1 / -1; }
 
   .facts {
     grid-template-columns: repeat(2, minmax(0, 1fr));

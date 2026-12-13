@@ -17,8 +17,11 @@ the API for the latest published content. Anything published from the admin
 appears without a rebuild; if the API is unreachable, the built snapshot stays.
 Returning to an already-open portfolio tab refreshes it from the API.
 Saved writeup covers, external-link mode, partial dates and profile settings
-are reflected on the site. A CV link appears in About only when the editor
-deliberately sets the public CV URL; do not commit a personal CV to publish it.
+are reflected on the site. The "Download CV" buttons (hero, About and Contact)
+follow the profile's CV URL, which points at `public/Osman-Mohammed-Abutazure-CV.pdf`.
+Replace that file, or upload a new PDF in the admin, to change what visitors get;
+clear the URL in the admin to hide the buttons. The PDF is public, so keep
+private details such as a phone number out of it.
 
 `content.json` is the build-time snapshot and the seed for the database. Refresh
 it from the live API with `npm run snapshot` before a release.
