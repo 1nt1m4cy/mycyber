@@ -17,12 +17,12 @@ const EDUCATION = [
 ];
 
 const LANGUAGES = [
-  { name: "Python", level: "Expert", detail: "Exploit scripting, automation, Scapy, Impacket, data parsing" },
-  { name: "C", level: "Advanced", detail: "Memory management, buffer overflows, systems programming" },
-  { name: "C++", level: "Advanced", detail: "Compiled binaries, payload research, malware concepts" },
-  { name: "Smali", level: "Advanced", detail: "Android reverse engineering, Dalvik bytecode, APK assessments" },
-  { name: "x86 / x64", level: "Intermediate", detail: "Disassembly, shellcode analysis, ROP chain research" },
-  { name: "Data analytics", level: "Intermediate", detail: "Log analysis, threat intelligence, pandas, network traffic" },
+  { name: "Python", detail: "Exploit scripting, automation, Scapy, Impacket, data parsing" },
+  { name: "C", detail: "Memory management, buffer overflows, systems programming" },
+  { name: "C++", detail: "Compiled binaries, payload research, malware concepts" },
+  { name: "Smali", detail: "Android reverse engineering, Dalvik bytecode, APK assessments" },
+  { name: "x86 / x64", detail: "Disassembly, shellcode analysis, ROP chain research" },
+  { name: "Data analytics", detail: "Log analysis, threat intelligence, pandas, network traffic" },
 ];
 
 export function About({ profile }: { profile: Profile }) {
@@ -61,7 +61,6 @@ export function About({ profile }: { profile: Profile }) {
             {LANGUAGES.map(l => (
               <div className="langs__row" key={l.name}>
                 <dt>{l.name}</dt>
-                <dd className="langs__level">{l.level}</dd>
                 <dd className="langs__detail">{l.detail}</dd>
               </div>
             ))}

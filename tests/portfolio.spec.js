@@ -88,6 +88,9 @@ for (const [name, viewport] of [["desktop", DESKTOP], ["phone", PHONE]]) {
       await expect(page.locator(".hero__role")).toHaveText(p.role);
       await expect(page.locator(".hero__bio")).toHaveText(p.bio);
       await expect(page.locator(".about__text p")).toHaveText(p.about.split(/\n\s*\n/));
+      await expect(page.locator(".langs")).not.toContainText(/\b(expert|advanced|intermediate)\b/i);
+      await expect(page.locator(".langs dt").filter({ hasText: /^Python$/ })).toBeVisible();
+      await expect(page.locator(".langs dd").filter({ hasText: "data parsing" })).toBeVisible();
       await expect(page.locator(".contact__lede")).toHaveText(p.availability);
       await expect(page.locator(".contact__email")).toHaveAttribute("href", `mailto:${p.email}`);
       await expect(page.locator(".identity__handle")).toHaveText(p.handle);
@@ -112,6 +115,11 @@ for (const [name, viewport] of [["desktop", DESKTOP], ["phone", PHONE]]) {
       }
       await expect(page.locator(".quick a[aria-label=GitHub]")).toHaveAttribute("href", snapshot.profile.github);
       await expect(page.locator(".quick a[aria-label=LinkedIn]")).toHaveAttribute("href", snapshot.profile.linkedin);
+      const twitter = page.locator(`a[href="${snapshot.profile.twitter}"]`);
+      await expect(twitter).toHaveCount(1);
+      await expect(twitter).toHaveAccessibleName("Twitter");
+      await expect(twitter.locator("svg")).toBeVisible();
+      if (name === "phone") await expect(twitter.getByText("Twitter")).toBeVisible();
     });
 
     test("every certificate image loads", async ({ page, request }) => {
@@ -345,13 +353,32 @@ test.describe("contact form", () => {
 
   test("sends and confirms", async ({ page }) => {
     const posted = await mockApi(page);
+    let finish;
+    const reply = new Promise(resolve => { finish = resolve; });
+    await page.route("**/api/contact", async route => {
+      await reply;
+      await route.fallback();
+    });
     await page.goto("/#contact");
     await fill(page);
-    await page.getByLabel("What is it about?").selectOption("Training or speaking");
+    const topic = page.getByRole("combobox", { name: "What is it about?" });
+    for (const target of [page.getByText("What is it about?", { exact: true }), topic]) {
+      await target.hover();
+      await expect(target).toHaveCSS("cursor", "pointer");
+    }
+    await topic.selectOption("Training or speaking");
     await page.getByRole("button", { name: "Send message" }).click();
+    try {
+      await expect(page.getByRole("textbox", { name: "Message" })).toBeDisabled();
+      await expect(topic).toBeDisabled();
+    } finally {
+      finish();
+    }
     await expect(page.locator(".form__status")).toHaveText("Thanks, your message is in. I'll reply by email.");
     expect(posted).toEqual([{ name: "Ada", email: "ada@example.org", topic: "Training or speaking", message: "I'd like a web application test.", website: "" }]);
     await expect(page.getByRole("textbox", { name: "Message" })).toHaveValue("");
+    await page.getByRole("textbox", { name: "Message" }).fill("A new enquiry");
+    await expect(page.locator(".form__status")).toBeEmpty();
   });
 
   for (const [label, contact, expected] of [

@@ -12,7 +12,7 @@ export function socialLinks(profile: Content["profile"]) {
   const li = safeUrl(profile.linkedin);
   if (li) links.push({ key: "linkedin", label: "LinkedIn", icon: "linkedin", href: li, external: true });
   const x = safeUrl(profile.twitter);
-  if (x) links.push({ key: "twitter", label: "X", icon: "x", href: x, external: true });
+  if (x) links.push({ key: "twitter", label: "Twitter", icon: "x", href: x, external: true });
   return links;
 }
 

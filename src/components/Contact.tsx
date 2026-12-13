@@ -27,7 +27,7 @@ export function Contact({ profile }: { profile: Profile }) {
   const [status, setStatus] = useState<Status>({ state: "", text: "" });
   const form = useRef<HTMLFormElement>(null);
   const email = mailto(profile.email);
-  const links = socialLinks(profile).filter(l => l.key !== "email");
+  const links = socialLinks(profile).filter(l => l.key === "github" || l.key === "linkedin");
 
   const onSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -79,6 +79,7 @@ export function Contact({ profile }: { profile: Profile }) {
 
   const clear = (f: Field) => () => errors[f] && setErrors(({ [f]: _, ...rest }) => rest);
   const fieldProps = (f: Field) => ({
+    disabled: status.state === "sending",
     "aria-invalid": errors[f] ? (true as const) : undefined,
     "aria-describedby": errors[f] ? `c-${f}-err` : undefined,
     onInput: clear(f),
@@ -110,7 +111,15 @@ export function Contact({ profile }: { profile: Profile }) {
           )}
         </div>
 
-        <form className={`form${status.state === "success" ? " is-sent" : ""}`} ref={form} onSubmit={onSubmit} noValidate>
+        <form
+          className="form"
+          ref={form}
+          onSubmit={onSubmit}
+          onChange={() => {
+            if (status.state === "success" || status.state === "error") setStatus({ state: "", text: "" });
+          }}
+          noValidate
+        >
           <div className="form__row">
             <div className="field">
               <label htmlFor="c-name">Name</label>
@@ -133,7 +142,7 @@ export function Contact({ profile }: { profile: Profile }) {
           </div>
           <div className="field">
             <label htmlFor="c-topic">What is it about?</label>
-            <select id="c-topic" name="topic" defaultValue={TOPICS[0]}>
+            <select id="c-topic" name="topic" defaultValue={TOPICS[0]} disabled={status.state === "sending"}>
               {TOPICS.map(t => (
                 <option key={t}>{t}</option>
               ))}
