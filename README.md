@@ -23,10 +23,12 @@ Replace that file, or upload a new PDF in the admin, to change what visitors get
 clear the URL in the admin to hide the buttons. The PDF is public, so keep
 private details such as a phone number out of it.
 
-Link previews (LinkedIn, X, chat apps) use `public/og-card.jpg`, a 1200x630
-name card. Crawlers cache previews, so after changing it ask LinkedIn's Post
-Inspector to re-scrape the URL. A schema.org `Person` block is generated into
-the page head from the same snapshot at build time.
+Link previews use the title and description in `index.html` and
+`public/signature-preview.jpg`, the About signature artwork centered on a
+1200x630 canvas so square thumbnails keep the full signature. Chat and social
+apps can cache older previews; LinkedIn's Post Inspector can request a fresh
+one for LinkedIn. A schema.org `Person` block is generated into the page head
+from the content snapshot at build time.
 
 `content.json` is the build-time snapshot and the seed for the database. Refresh
 it from the live API with `npm run snapshot` before a release.

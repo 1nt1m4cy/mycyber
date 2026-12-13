@@ -42,6 +42,8 @@ async function noHorizontalOverflow(page) {
 }
 
 test.describe("delivery", () => {
+  test.use({ javaScriptEnabled: false });
+
   test("ships prerendered, script-free markup with strict security headers", async ({ request }) => {
     const res = await request.get("/");
     expect(res.status()).toBe(200);
@@ -57,12 +59,31 @@ test.describe("delivery", () => {
     const ld = JSON.parse(html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1]);
     expect(ld).toMatchObject({ "@type": "Person", name: snapshot.profile.name, jobTitle: snapshot.profile.role });
     expect(ld.sameAs.every(u => u.startsWith("https://"))).toBe(true);
-    expect(html).toContain('content="summary_large_image"');
     expect(html).not.toMatch(/\son[a-z]+=/i);
     expect(html).not.toContain("<!--app-->");
     expect(html).toContain(snapshot.profile.role.replace("&", "&amp;"));
     for (const cert of snapshot.certs) expect(html).toContain(cert.name.replace("&", "&amp;"));
     for (const project of snapshot.projects) expect(html).toContain(project.title.replace("&", "&amp;"));
+  });
+
+  test("social crawlers can read the card and fetch the signature without JavaScript", async ({ page, request }) => {
+    await page.goto("/");
+    const meta = selector => page.locator(`head meta[${selector}]`).getAttribute("content");
+    const title = await meta('property="og:title"');
+    const description = await meta('property="og:description"');
+    const image = new URL(await meta('property="og:image"'));
+    expect(title).toContain(snapshot.profile.name);
+    expect(description).toContain("case studies");
+    expect(image.href).toBe("https://mycyber.is-a.dev/signature-preview.jpg");
+    expect(await meta('name="twitter:title"')).toBe(title);
+    expect(await meta('name="twitter:description"')).toBe(description);
+    expect(await meta('name="twitter:image"')).toBe(image.href);
+    expect(await meta('name="twitter:card"')).toBe("summary_large_image");
+
+    const jpeg = await request.get(image.pathname);
+    expect(jpeg.status()).toBe(200);
+    expect(jpeg.headers()["content-type"]).toMatch(/^image\/jpeg\b/);
+    expect((await jpeg.body()).subarray(0, 3)).toEqual(Buffer.from([0xff, 0xd8, 0xff]));
   });
 
   test("unknown paths get a real 404 page without scripts", async ({ request }) => {
