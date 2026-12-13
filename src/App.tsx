@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Content, Post, Project } from "./lib/types";
 import { fetchLive } from "./lib/content";
-import { formatDay, readMinutes } from "./lib/format";
+import { formatDay, readMinutes, safeUrl } from "./lib/format";
 import { useActiveSection, useScrolled } from "./hooks/useActiveSection";
 import { Footer, TabBar, Topbar } from "./components/Chrome";
 import { Hero } from "./components/Hero";
@@ -26,15 +26,16 @@ const projectDoc = (p: Project): ReaderDoc => ({
 });
 
 const postDoc = (p: Post): ReaderDoc => {
-  const minutes = readMinutes(p.content);
+  const external = safeUrl(p.externalUrl);
+  const minutes = external ? 0 : readMinutes(p.content);
   return {
     key: `post:${p.id}`,
     title: p.title,
     meta: [formatDay(p.date), minutes ? `${minutes} min read` : ""],
     tags: p.tag ? [p.tag] : [],
-    html: p.content,
+    html: external ? "" : p.content,
     fallback: p.excerpt,
-    link: p.externalUrl ? { href: p.externalUrl, label: "Read the original" } : undefined,
+    link: external ? { href: external, label: "Read the original" } : undefined,
   };
 };
 
@@ -55,16 +56,27 @@ export function App({ initial }: { initial: Content }) {
 
   useEffect(() => {
     deepLink.current = new URLSearchParams(location.search).get(POST_PARAM);
-    const ctrl = new AbortController();
-    fetchLive(ctrl.signal)
-      .then(live => {
-        if (live && JSON.stringify(live) !== JSON.stringify(initial)) setData(live);
-      })
-      .catch(() => undefined)
-      .finally(() => {
+    let active: AbortController | undefined;
+    const refresh = async () => {
+      active?.abort();
+      const ctrl = new AbortController();
+      active = ctrl;
+      try {
+        const live = await fetchLive(ctrl.signal);
+        if (live && !ctrl.signal.aborted) setData(live);
+      } catch {
+        // Keep the last published content if the API cannot be reached.
+      } finally {
         if (!ctrl.signal.aborted) setLiveDone(true);
-      });
-    return () => ctrl.abort();
+      }
+    };
+    const onVisible = () => { if (!document.hidden) void refresh(); };
+    void refresh();
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      active?.abort();
+      document.removeEventListener("visibilitychange", onVisible);
+    };
   }, [initial]);
 
   const openPost = useCallback((p: Post) => {
@@ -84,7 +96,7 @@ export function App({ initial }: { initial: Content }) {
   useEffect(() => {
     const slug = deepLink.current;
     if (!slug) return;
-    const post = data.posts.find(p => p.slug === slug && p.content);
+    const post = data.posts.find(p => p.slug === slug);
     if (post) {
       deepLink.current = null;
       openPost(post);

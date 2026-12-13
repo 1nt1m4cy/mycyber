@@ -311,6 +311,38 @@ test.describe("live content", () => {
     await expect(page.locator(".reader__content")).toHaveText("Deep linked body.");
   });
 
+  test("returning from the CMS shows the saved links, cover, dates and profile settings", async ({ page }) => {
+    const live = clone();
+    await mockApi(page, { content: live });
+    await page.goto("/");
+    await page.waitForLoadState("networkidle");
+    const cv = page.getByRole("link", { name: "Open CV" });
+    await expect(cv).toHaveCount(0);
+
+    live.profile.cvUrl = "/new-cv.pdf";
+    live.profile.available = false;
+    live.profile.stats.projects = "12+";
+    live.certs[0].date = "2026";
+    Object.assign(live.posts[0], {
+      date: "2026-07", coverImage: "/cert-nestcon-division-x-preview.webp",
+      externalUrl: "https://example.org/article", content: "<p>Body retained by the editor</p>",
+    });
+    await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+    await expect(cv).toHaveAttribute("href", "/new-cv.pdf");
+    await expect(page.locator(".contact__lede")).toHaveCount(0);
+    await expect(page.locator(".facts__item").filter({ hasText: "Case studies" }).locator("dd")).toHaveText("12+");
+    await expect(page.locator(".cert-detail .cert-facts")).toContainText("2026");
+    const row = page.locator(".posts .row").first();
+    await expect(row.locator("time")).toHaveText("Jul 2026");
+    await expect(row.locator("img")).toHaveAttribute("src", live.posts[0].coverImage);
+    await expect(row.getByRole("link", { name: live.posts[0].title })).toHaveAttribute("href", live.posts[0].externalUrl);
+    live.profile.cvUrl = "";
+    live.posts[0].coverImage = "";
+    await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+    await expect(cv).toHaveCount(0);
+    await expect(row.locator("img")).toHaveCount(0);
+  });
+
   test("a deep link to a missing writeup is dropped once live content settles", async ({ page }) => {
     await mockApi(page);
     await page.goto("/?post=no-such-post");
@@ -318,14 +350,19 @@ test.describe("live content", () => {
     await expect(page.getByRole("dialog")).toHaveCount(0);
   });
 
-  test("a malformed API response keeps the published snapshot", async ({ page }) => {
-    const errors = watchErrors(page);
-    await page.route("**/api/all", r => r.fulfill({ body: "<html>oops</html>", contentType: "text/html", headers: cors }));
-    await page.goto("/");
-    await page.waitForLoadState("networkidle");
-    await expect(page.locator(".cert-item")).toHaveCount(snapshot.certs.length);
-    expect(errors).toEqual([]);
-  });
+  for (const [label, response] of [
+    ["non-JSON", { body: "<html>oops</html>", contentType: "text/html" }],
+    ["incomplete", { json: { profile: snapshot.profile, certs: [] } }],
+  ]) {
+    test(`the published snapshot survives a response that is ${label}`, async ({ page }) => {
+      const errors = watchErrors(page);
+      await page.route("**/api/all", r => r.fulfill({ ...response, headers: cors }));
+      await page.goto("/");
+      await page.waitForLoadState("networkidle");
+      await expect(page.locator(".cert-item")).toHaveCount(snapshot.certs.length);
+      expect(errors).toEqual([]);
+    });
+  }
 });
 
 test.describe("contact form", () => {

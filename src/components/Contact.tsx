@@ -90,7 +90,7 @@ export function Contact({ profile }: { profile: Profile }) {
       <div className="wrap contact">
         <div className="contact__intro">
           <h2 id="contact-title">Let’s talk</h2>
-          {profile.availability && <p className="contact__lede">{profile.availability}</p>}
+          {profile.available && profile.availability && <p className="contact__lede">{profile.availability}</p>}
           {email && (
             <a className="contact__email" href={email}>
               <span>{profile.email}</span>

@@ -55,20 +55,24 @@ export function Writeups({ posts, onOpen }: { posts: Post[]; onOpen: (p: Post) =
         ) : (
           <ol className="posts">
             {posts.map(p => {
-              const external = !p.content ? safeUrl(p.externalUrl) : "";
-              const minutes = readMinutes(p.content);
+              const external = safeUrl(p.externalUrl);
+              const cover = safeUrl(p.coverImage);
+              const minutes = external ? 0 : readMinutes(p.content);
               const host = isExternal(external) ? new URL(external).hostname.replace(/^www\./, "") : "";
               return (
                 <li className="row row--post" key={p.id}>
-                  <p className="row__meta">
-                    {p.date && (
-                      <time className="mono" dateTime={p.date}>
-                        {formatDay(p.date)}
-                      </time>
-                    )}
-                    {minutes > 0 && <span>{minutes} min read</span>}
-                    {host && <span>{host === "github.com" ? "On GitHub" : host}</span>}
-                  </p>
+                  <div>
+                    {cover && <img className="post-cover" src={cover} alt="" width={160} height={90} loading="lazy" decoding="async" />}
+                    <p className="row__meta">
+                      {p.date && (
+                        <time className="mono" dateTime={p.date}>
+                          {formatDay(p.date)}
+                        </time>
+                      )}
+                      {minutes > 0 && <span>{minutes} min read</span>}
+                      {host && <span>{host === "github.com" ? "On GitHub" : host}</span>}
+                    </p>
+                  </div>
                   <div>
                     <h3 className="row__title">
                       {external ? (

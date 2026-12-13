@@ -15,6 +15,10 @@ Every page is rendered to HTML at build time and hydrated in the browser, so
 the content is readable before any JavaScript runs. After load, the site asks
 the API for the latest published content. Anything published from the admin
 appears without a rebuild; if the API is unreachable, the built snapshot stays.
+Returning to an already-open portfolio tab refreshes it from the API.
+Saved writeup covers, external-link mode, partial dates and profile settings
+are reflected on the site. A CV link appears in About only when the editor
+deliberately sets the public CV URL; do not commit a personal CV to publish it.
 
 `content.json` is the build-time snapshot and the seed for the database. Refresh
 it from the live API with `npm run snapshot` before a release.

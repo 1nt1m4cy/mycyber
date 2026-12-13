@@ -82,6 +82,20 @@
       "order": 0
     },
     {
+      "id": "cert-nestcon-division-x",
+      "name": "NESTCON Division X Mini CTF",
+      "issuer": "NESTCON Cybersecurity Festival",
+      "date": "2026-07-09",
+      "category": "offensive",
+      "description": "Certificate of achievement for completing the Division X Mini CTF.",
+      "credentialId": "",
+      "verifyUrl": "",
+      "imageUrl": "/cert-nestcon-division-x.webp",
+      "thumbUrl": "/cert-nestcon-division-x-preview.webp",
+      "inProgress": false,
+      "order": 0
+    },
+    {
       "id": "cert-ccep",
       "name": "Certified Cybersecurity Educator Professional (CCEP)",
       "issuer": "Red Team Leaders",

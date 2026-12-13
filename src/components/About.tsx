@@ -1,5 +1,5 @@
 import type { Profile } from "../lib/types";
-import { paragraphs } from "../lib/format";
+import { paragraphs, safeUrl } from "../lib/format";
 
 const EDUCATION = [
   {
@@ -27,6 +27,7 @@ const LANGUAGES = [
 
 export function About({ profile }: { profile: Profile }) {
   const text = paragraphs(profile.about);
+  const cv = safeUrl(profile.cvUrl);
   return (
     <section className="section" id="about" aria-labelledby="about-title">
       <div className="wrap about">
@@ -39,6 +40,7 @@ export function About({ profile }: { profile: Profile }) {
               ))}
             </div>
           )}
+          {cv && <a className="btn btn--ghost btn--sm about__cv" href={cv} target="_blank" rel="noopener noreferrer">Open CV</a>}
 
           <h3 className="about__sub">Education</h3>
           <ol className="timeline">

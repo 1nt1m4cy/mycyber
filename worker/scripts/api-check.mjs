@@ -146,6 +146,14 @@ r = await req("/api/posts");
 ok(!(await r.json()).some(p => p.id === draft.id), "draft absent from public list");
 r = await adm(`/api/posts/${draft.id}`);
 ok(r.status === 200, "admin can read draft", r.status);
+r = await adm(`/api/posts/${draft.id}`, { method: "PUT", body: { published: true, externalUrl: "https://example.org/article" } });
+ok(r.status === 200 && (await body(r)).content === c, "external-link mode preserves the editor's saved body");
+for (const path of [`/api/posts/${draft.id}`, `/api/posts/slug/${draft.slug}`]) {
+  const res = await req(path);
+  ok(res.status === 200 && (await res.json()).content === "", `external writeup omits the retained body at ${path}`);
+}
+const publicAll = await (await req("/api/all")).json();
+ok(publicAll.posts.find(p => p.id === draft.id)?.content === "", "public feed omits an external writeup's retained body");
 r = await adm(`/api/posts/${draft.id}`, { method: "DELETE" });
 ok(r.status === 200, "delete draft", r.status);
 

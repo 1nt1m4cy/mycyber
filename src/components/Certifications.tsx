@@ -166,7 +166,7 @@ export function Certifications({ certs }: { certs: Cert[] }) {
         <SectionHead
           id="certs-title"
           title="Certifications"
-          lede={`${total} credential${total === 1 ? "" : "s"} across exams, labs and courses, newest first. Every one opens at full size.`}
+          lede={`${total} credential${total === 1 ? "" : "s"} across exams, courses, labs and CTFs.`}
         />
         {total === 0 ? (
           <p className="empty">Certifications will appear here.</p>

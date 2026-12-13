@@ -354,12 +354,12 @@ function parseList(raw) {
   }
 }
 
-const mapPost = (r, { withContent = true } = {}) => r && ({
+const mapPost = (r, { withContent = true, publicView = false } = {}) => r && ({
   id: r.id,
   title: r.title,
   slug: r.slug,
   excerpt: r.excerpt,
-  ...(withContent ? { content: r.content } : {}),
+  ...(withContent ? { content: publicView && r.external_url ? "" : r.content } : {}),
   coverImage: r.cover_image,
   tag: r.tag,
   externalUrl: r.external_url || "",
@@ -672,7 +672,7 @@ async function handle(request, env, ctx, c) {
     ]);
     const data = {
       profile,
-      posts: (posts.results || []).map(r => mapPost(r)),
+      posts: (posts.results || []).map(r => mapPost(r, { publicView: !admin })),
       certs: (certs.results || []).map(mapCert),
       projects: (projects.results || []).map(mapProject),
     };
@@ -692,13 +692,13 @@ async function handle(request, env, ctx, c) {
     try { slug = slugify(decodeURIComponent(path.split("/")[4])); } catch { throw new HttpError(404, "Not found"); }
     const row = await db.prepare(`SELECT * FROM posts WHERE slug = ?${c.session ? "" : " AND published = 1"}`).bind(slug).first();
     if (!row) return respond(c, { error: "Not found" }, 404);
-    return c.session ? respond(c, mapPost(row)) : publicJson(c, mapPost(row), request);
+    return c.session ? respond(c, mapPost(row)) : publicJson(c, mapPost(row, { publicView: true }), request);
   }
 
   if (method === "GET" && /^\/api\/posts\/[^/]+$/.test(path)) {
     const row = await db.prepare(`SELECT * FROM posts WHERE id = ?${c.session ? "" : " AND published = 1"}`).bind(path.split("/")[3]).first();
     if (!row) return respond(c, { error: "Not found" }, 404);
-    return c.session ? respond(c, mapPost(row)) : publicJson(c, mapPost(row), request);
+    return c.session ? respond(c, mapPost(row)) : publicJson(c, mapPost(row, { publicView: true }), request);
   }
 
   if (method === "GET" && path === "/api/certs") {
