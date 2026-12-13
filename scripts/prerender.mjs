@@ -13,7 +13,27 @@ if (!html.includes("<!--app-->")) throw new Error("dist/index.html is missing th
 const app = render();
 if (/<script[\s>]/i.test(app)) throw new Error("Prerendered markup must not contain script elements");
 
-await writeFile(htmlPath, html.replace("<!--app-->", app));
+// Structured data for search and link previews, built from the same snapshot as the page.
+const { profile } = JSON.parse(await readFile(`${root}content.json`, "utf8"));
+const site = "https://mycyber.is-a.dev";
+const webUrl = v => (typeof v === "string" && /^https:\/\//.test(v) ? v : null);
+const person = {
+  "@context": "https://schema.org",
+  "@type": "Person",
+  "@id": `${site}/#person`,
+  name: profile.name,
+  alternateName: profile.handle || undefined,
+  url: `${site}/`,
+  image: `${site}/profile.webp`,
+  jobTitle: profile.role,
+  description: profile.bio,
+  email: profile.email ? `mailto:${profile.email}` : undefined,
+  sameAs: [profile.github, profile.linkedin, profile.twitter].map(webUrl).filter(Boolean),
+};
+// "<" is escaped so CMS text can never close the script element.
+const jsonLd = `<script type="application/ld+json">${JSON.stringify(person).replace(/</g, "\\u003c")}</script>`;
+
+await writeFile(htmlPath, html.replace("<!--app-->", app).replace("<!--jsonld-->", jsonLd));
 
 // A matching 404 page: same head (styles, fonts, icons), no application script.
 const notFound = html
@@ -21,6 +41,7 @@ const notFound = html
   .replace(/<link rel="modulepreload"[^>]*>\s*/g, "")
   .replace(/<title>[^<]*<\/title>/, "<title>Page not found · Osman Mohammed Abutazure</title>")
   .replace(/<link rel="canonical"[^>]*>\s*/, "")
+  .replace("<!--jsonld-->", "")
   .replace(/<noscript>[\s\S]*?<\/noscript>\s*/, "")
   .replace(
     "<!--app-->",

@@ -53,7 +53,11 @@ test.describe("delivery", () => {
     expect(res.headers()["x-frame-options"]).toBe("DENY");
 
     const html = await res.text();
-    expect(html).not.toMatch(/<script(?![^>]*\bsrc=)[^>]*>/i);
+    expect(html).not.toMatch(/<script(?![^>]*\bsrc=)(?![^>]*type="application\/ld\+json")[^>]*>/i);
+    const ld = JSON.parse(html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1]);
+    expect(ld).toMatchObject({ "@type": "Person", name: snapshot.profile.name, jobTitle: snapshot.profile.role });
+    expect(ld.sameAs.every(u => u.startsWith("https://"))).toBe(true);
+    expect(html).toContain('content="summary_large_image"');
     expect(html).not.toMatch(/\son[a-z]+=/i);
     expect(html).not.toContain("<!--app-->");
     expect(html).toContain(snapshot.profile.role.replace("&", "&amp;"));

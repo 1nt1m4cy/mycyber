@@ -23,6 +23,11 @@ Replace that file, or upload a new PDF in the admin, to change what visitors get
 clear the URL in the admin to hide the buttons. The PDF is public, so keep
 private details such as a phone number out of it.
 
+Link previews (LinkedIn, X, chat apps) use `public/og-card.jpg`, a 1200x630
+name card. Crawlers cache previews, so after changing it ask LinkedIn's Post
+Inspector to re-scrape the URL. A schema.org `Person` block is generated into
+the page head from the same snapshot at build time.
+
 `content.json` is the build-time snapshot and the seed for the database. Refresh
 it from the live API with `npm run snapshot` before a release.
 
@@ -41,6 +46,9 @@ it from the live API with `npm run snapshot` before a release.
   location; this repository ignores the local `admin/` directory.
 - Dependencies are pinned to exact versions, `npm audit` runs in CI, and
   Dependabot opens weekly update PRs. GitHub Actions are pinned by commit SHA.
+- `public/.well-known/security.txt` tells researchers how to report an issue.
+  Its `Expires` field must stay under a year away, so renew it at least yearly.
+  Add an `Encryption:` line once a PGP key has been published.
 - Nothing account-specific is committed. `worker/wrangler.toml`, `.dev.vars`
   and `.env*` are gitignored; copy `worker/wrangler.example.toml` to start.
 

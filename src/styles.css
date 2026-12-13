@@ -7,8 +7,8 @@
   --mint: #26d997;
 
   --text: var(--paper);
-  --muted: color-mix(in oklab, var(--paper) 66%, var(--ink));
-  --subtle: color-mix(in oklab, var(--paper) 48%, var(--ink));
+  --muted: color-mix(in oklab, var(--paper) 68%, var(--ink));
+  --subtle: color-mix(in oklab, var(--paper) 60%, var(--ink));
   --line: color-mix(in oklab, var(--paper) 11%, var(--ink));
   --line-strong: color-mix(in oklab, var(--paper) 21%, var(--ink));
   --surface: color-mix(in oklab, var(--paper) 4%, var(--ink));
@@ -349,7 +349,7 @@ p { text-wrap: pretty; }
 .chip:hover { color: var(--text); border-color: var(--subtle); }
 .chip:active { transform: scale(0.96); }
 .chip[aria-pressed="true"] { background: var(--paper); border-color: var(--paper); color: var(--ink); }
-.chip__n { font-family: var(--mono); font-size: 0.75rem; opacity: 0.7; }
+.chip__n { font-family: var(--mono); font-size: 0.75rem; opacity: 0.85; }
 
 .certs {
   display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
@@ -362,6 +362,12 @@ p { text-wrap: pretty; }
   padding: 0.375rem;
   border: 1px solid var(--line); border-radius: var(--radius-lg);
   scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent;
+  /* Edge glows appear only while more rows are hidden above or below. */
+  background:
+    linear-gradient(var(--ink) 35%, transparent) center top / 100% 2.5rem no-repeat local,
+    linear-gradient(transparent, var(--ink) 65%) center bottom / 100% 2.5rem no-repeat local,
+    linear-gradient(color-mix(in oklab, var(--paper) 13%, transparent), transparent) center top / 100% 1.75rem no-repeat scroll,
+    linear-gradient(transparent, color-mix(in oklab, var(--paper) 13%, transparent)) center bottom / 100% 1.75rem no-repeat scroll;
 }
 .cert-item {
   display: grid; grid-template-columns: 5rem minmax(0, 1fr); gap: 1rem; align-items: center;
@@ -547,9 +553,10 @@ p { text-wrap: pretty; }
 .footer { border-top: 1px solid var(--line); }
 .footer__inner {
   display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.75rem 2rem;
-  padding-block: 2rem; color: var(--muted); font-size: 0.875rem;
+  padding-block: 1.25rem; color: var(--muted); font-size: 0.875rem;
 }
 .footer__meta { display: flex; gap: 1.5rem; align-items: center; }
+.footer__meta a { display: inline-flex; align-items: center; min-height: 2.75rem; }
 .footer__meta a:hover { color: var(--text); }
 
 .noscript { padding: 1rem var(--gutter); color: var(--muted); text-align: center; }
@@ -709,7 +716,7 @@ dialog.sheet--viewer { width: min(76rem, calc(100vw - 3rem)); height: min(92vh, 
 
   main { padding-bottom: 0.5rem; }
   .footer { padding-bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom)); }
-  .footer__inner { justify-content: center; text-align: center; padding-block: 1.5rem; }
+  .footer__inner { justify-content: center; text-align: center; padding-block: 1rem; }
 
   /* Hero becomes a profile card */
   .hero { padding-top: 1.75rem; }
@@ -796,7 +803,12 @@ dialog.sheet--viewer { width: min(76rem, calc(100vw - 3rem)); height: min(92vh, 
 
   /* Certifications: chips and a swipeable rail */
   .filters { flex-wrap: nowrap; overflow-x: auto; margin-bottom: 1rem; }
-  .chip { min-height: 2.25rem; }
+  .chip { min-height: 2.75rem; }
+  .btn--sm:not(.topbar__cta) { min-height: 2.75rem; }
+  .topbar__cta { position: relative; }
+  .topbar__cta::after { content: ""; position: absolute; inset: -0.5rem -0.375rem; }
+  .wordmark { display: inline-flex; align-items: center; min-height: 2.75rem; }
+  .contact__email, .contact__links a { min-height: 2.75rem; }
   .certs { display: block; }
   .cert-detail { display: none; }
   .cert-list {
@@ -830,7 +842,7 @@ dialog.sheet--viewer { width: min(76rem, calc(100vw - 3rem)); height: min(92vh, 
   .timeline { order: 5; }
   .about__main > .about__sub:nth-of-type(2) { order: 6; }
   .langs { order: 7; }
-  .about__sub { margin-top: 2.25rem; padding: 0 0 0.625rem 0.25rem; border: 0; color: var(--muted); font-size: 0.9375rem; font-stretch: 100%; font-weight: 500; }
+  .about__sub { margin-top: 2.25rem; padding: 0 0 0.625rem 0.25rem; border: 0; color: var(--text); font-size: 1.0625rem; font-stretch: 87.5%; font-weight: 600; }
   .timeline, .langs { border-radius: var(--radius-lg); background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); overflow: hidden; }
   .timeline__item, .langs__row { grid-template-columns: minmax(0, 1fr); gap: 0.25rem; margin-left: 1.125rem; padding: 0.9375rem 1.125rem 0.9375rem 0; }
   .timeline__item:last-child, .langs__row:last-child { border-bottom: 0; }
@@ -880,6 +892,15 @@ dialog.sheet--viewer { width: min(76rem, calc(100vw - 3rem)); height: min(92vh, 
 
 @media (min-width: 48rem) {
   .cert-hint { display: none; }
+}
+
+/* Large monitors: every size is in rem, so scaling the root grows the column,
+   type and spacing together instead of leaving wide empty margins. */
+@media (min-width: 112.5rem) {
+  html { font-size: 112.5%; }
+}
+@media (min-width: 144rem) {
+  html { font-size: 125%; }
 }
 
 @media (hover: none) {

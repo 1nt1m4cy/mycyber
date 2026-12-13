@@ -58,7 +58,7 @@ export function About({ profile }: { profile: Profile }) {
             ))}
           </ol>
 
-          <h3 className="about__sub">Languages</h3>
+          <h3 className="about__sub">Languages &amp; analysis</h3>
           <dl className="langs">
             {LANGUAGES.map(l => (
               <div className="langs__row" key={l.name}>
