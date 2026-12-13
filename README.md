@@ -23,6 +23,16 @@ Replace that file, or upload a new PDF in the admin, to change what visitors get
 clear the URL in the admin to hide the buttons. The PDF is public, so keep
 private details such as a phone number out of it.
 
+The private admin's **Preview website** button shows current, unsaved writeups,
+projects, certifications and profile sections using the actual portfolio
+components, with Desktop and Phone views and field-validation warnings.
+The preview is read-only and sandboxed: content travels over a private browser
+channel, not a shareable URL or browser storage. Links, copy buttons and
+contact submissions are paused. Saving or publishing still requires the
+editor's explicit action.
+Uploads retain their existing behavior: selecting a file uploads it immediately;
+previewing does not upload it again. CV PDFs have a separate new-tab preview.
+
 The hero portrait has two 4:5 WebP sizes (`public/profile-640.webp` and
 `public/profile.webp`) and a separate square headshot for phones
 (`public/avatar-1nt1m4cy.webp`). Update all three together, preserve the
@@ -99,6 +109,14 @@ updates with hostile input, writeup deep links and every contact form outcome.
 
 `npm run api:check` exercises a running local API end to end.
 
+With the private admin source and local workers available, run
+`node admin/scripts/check.mjs` for its headers and authentication boundaries.
+`node admin/scripts/preview-check.mjs` exercises all publishing previews,
+read-only isolation, pending uploads and error recovery with intercepted API
+requests; it never changes stored content. It also needs the local site on
+port 4173 for site-relative images. Set `MYCYADM_URL` to check another admin
+deployment.
+
 ## Deploy
 
 ```sh
@@ -112,6 +130,10 @@ npx wrangler pages deploy dist --project-name mycyber --branch main
 
 Deploy `mycyadm` separately from its private source location after the API is
 deployed. Do not copy its source or config into this public repository.
+Its Wrangler build hook runs `node scripts/build-preview.mjs`, typechecking
+and bundling the preview from the shared portfolio source before deployment.
+Redeploy the private admin when those shared components or styles change so
+its previews stay aligned with the site.
 
 Pushing to `main` also runs `.github/workflows/pages.yml`, which audits,
 typechecks, tests, builds and publishes the GitHub Pages mirror.

@@ -12,7 +12,11 @@
     "linkedin": "https://www.linkedin.com/in/osman-mohammed-abutazure-188796305/",
     "twitter": "https://twitter.com/abutazure",
     "cvUrl": "/Osman-Mohammed-Abutazure-CV.pdf",
-    "stats": { "years": "4+", "projects": "", "writeups": "" }
+    "stats": {
+      "years": "4+",
+      "projects": "",
+      "writeups": ""
+    }
   },
   "projects": [
     {
@@ -21,10 +25,17 @@
       "description": "A documented attack path through SSRF, Marimo and PackageKit, connecting individual vulnerabilities to understand the system as a whole.",
       "tag": "Security research",
       "year": "2026",
-      "stack": ["Hack The Box", "SSRF", "CVE-2026-39987", "CVE-2026-41651", "Linux"],
+      "stack": [
+        "Hack The Box",
+        "SSRF",
+        "CVE-2026-39987",
+        "CVE-2026-41651",
+        "Linux"
+      ],
       "link": "https://github.com/1nt1m4cy/HTB-Cohort",
       "body": "<p>A walkthrough of how SSRF, Marimo and PackageKit vulnerabilities connect in the Hack The Box Cohort environment.</p><dl><dt>Context</dt><dd>Hack The Box lab</dd><dt>Format</dt><dd>Technical writeup</dd><dt>Focus</dt><dd>Web and Linux security</dd></dl><h3>Look at the chain, not just the link</h3><p>The published writeup brings together an SSRF entry point, Marimo CVE-2026-39987 and PackageKit CVE-2026-41651. The emphasis is on the relationship between an application-level weakness and the wider system.</p><h3>Read the original research</h3><p>This is a lab writeup from the Hack The Box training environment. The public repository contains the complete technical walkthrough.</p>",
-      "order": 1
+      "order": 1,
+      "createdAt": "2026-12-13T01:18:25.268Z"
     },
     {
       "id": "project-trotro-connect",
@@ -32,10 +43,16 @@
       "description": "Real-time vehicle tracking and fare transparency for Ghana's informal transit network. An independent web prototype.",
       "tag": "Product engineering",
       "year": "2026",
-      "stack": ["Web development", "Geolocation", "Transport", "Ghana"],
+      "stack": [
+        "Web development",
+        "Geolocation",
+        "Transport",
+        "Ghana"
+      ],
       "link": "https://github.com/1nt1m4cy/TrotroConnect",
       "body": "<p>Exploring how real-time information could make Ghana's informal transit network easier to navigate.</p><dl><dt>Context</dt><dd>Ghanaian transport</dd><dt>Format</dt><dd>Web prototype</dd><dt>Focus</dt><dd>Tracking and fares</dd></dl><h3>Waiting without knowing</h3><p>Uncertain arrival times and unclear fares make everyday travel harder than it needs to be. Trotro Connect explores ways to make that information visible without replacing the transport network people already use.</p><h3>Practical information, local context</h3><p>The prototype focuses on real-time vehicle tracking and official GPRTU fares. The repository documents the concept and implementation; it is not a live transport service.</p>",
-      "order": 2
+      "order": 2,
+      "createdAt": "2026-12-13T01:18:25.268Z"
     }
   ],
   "certs": [
@@ -51,7 +68,8 @@
       "imageUrl": "/cert-htb-puppet.jpg",
       "thumbUrl": "/cert-htb-puppet-preview.webp",
       "inProgress": false,
-      "order": 0
+      "order": 0,
+      "createdAt": "2026-12-13T01:18:25.268Z"
     },
     {
       "id": "cert-rtl-web-pentest",
@@ -65,7 +83,8 @@
       "imageUrl": "/cert-rtl-web-pentest.jpg",
       "thumbUrl": "/cert-rtl-web-pentest-preview.webp",
       "inProgress": false,
-      "order": 0
+      "order": 0,
+      "createdAt": "2026-12-13T01:18:25.268Z"
     },
     {
       "id": "cert-hackviser-core",
@@ -79,7 +98,8 @@
       "imageUrl": "/cert-hackviser-core.jpg",
       "thumbUrl": "/cert-hackviser-core-preview.webp",
       "inProgress": false,
-      "order": 0
+      "order": 0,
+      "createdAt": "2026-12-13T01:18:25.268Z"
     },
     {
       "id": "cert-nestcon-division-x",
@@ -93,7 +113,8 @@
       "imageUrl": "/cert-nestcon-division-x.webp",
       "thumbUrl": "/cert-nestcon-division-x-preview.webp",
       "inProgress": false,
-      "order": 0
+      "order": 0,
+      "createdAt": "2026-12-13T02:03:52.609Z"
     },
     {
       "id": "cert-ccep",
@@ -107,7 +128,8 @@
       "imageUrl": "/cert-ccep.png",
       "thumbUrl": "/cert-ccep-preview.webp",
       "inProgress": false,
-      "order": 0
+      "order": 0,
+      "createdAt": "2026-12-13T01:18:25.268Z"
     },
     {
       "id": "cert-cisco-ethical-hacker",
@@ -121,7 +143,8 @@
       "imageUrl": "/cert-ethical-hacker.png",
       "thumbUrl": "/cert-ethical-hacker-preview.webp",
       "inProgress": false,
-      "order": 0
+      "order": 0,
+      "createdAt": "2026-12-13T01:18:25.268Z"
     },
     {
       "id": "cert-mastercard",
@@ -135,7 +158,8 @@
       "imageUrl": "/cert-mastercard.jpg",
       "thumbUrl": "/cert-mastercard-preview.webp",
       "inProgress": false,
-      "order": 0
+      "order": 0,
+      "createdAt": "2026-12-13T01:18:25.268Z"
     },
     {
       "id": "cert-antisyphon-active-defense",
@@ -149,7 +173,8 @@
       "imageUrl": "/cert-active-defense.jpg",
       "thumbUrl": "/cert-active-defense-preview.webp",
       "inProgress": false,
-      "order": 0
+      "order": 0,
+      "createdAt": "2026-12-13T01:18:25.268Z"
     },
     {
       "id": "cert-acs-ctf",
@@ -163,7 +188,8 @@
       "imageUrl": "/cert-acs-ctf.jpg",
       "thumbUrl": "/cert-acs-ctf-preview.webp",
       "inProgress": false,
-      "order": 0
+      "order": 0,
+      "createdAt": "2026-12-13T01:18:25.268Z"
     },
     {
       "id": "cert-apisec-owasp-api",
@@ -177,7 +203,8 @@
       "imageUrl": "/cert-apisec-owasp-api.jpg",
       "thumbUrl": "/cert-apisec-owasp-api-preview.webp",
       "inProgress": false,
-      "order": 0
+      "order": 0,
+      "createdAt": "2026-12-13T01:18:25.268Z"
     }
   ],
   "posts": [
@@ -191,7 +218,23 @@
       "tag": "Hack The Box",
       "externalUrl": "https://github.com/1nt1m4cy/HTB-Cohort",
       "published": true,
-      "date": "2026-11-04"
+      "date": "2026-11-04",
+      "createdAt": "2026-12-13T01:18:25.268Z",
+      "updatedAt": "2026-12-13T01:18:25.268Z"
+    },
+    {
+      "id": "4d4c79d9-4992-4816-9e98-1d0ae21a34f4",
+      "title": "REDBACK",
+      "slug": "redback",
+      "excerpt": "gdsgdfhhrtjgngfntykmdg",
+      "content": "<p><b>bbbbbbbbb</b></p><h3><b>bbbvbmbnmbn</b></h3><p>ngmgmnbm,bn,</p><p><img src=\"https://portfolio.louisablq.workers.dev/uploads/f7d6e873-6b8d-4058-b725-590b3bc9225e.jpg\" alt=\"vvvv\" loading=\"lazy\" decoding=\"async\" referrerpolicy=\"no-referrer\"></p><p>gdgdfhdfhfdgjfgdjdfgjfg</p><p>gdsgdsbhdfnfgngfm</p><p>gngfdmnfghm</p>",
+      "coverImage": "https://portfolio.louisablq.workers.dev/uploads/0601931f-d8f7-4880-985a-d6373716ec88.jpg",
+      "tag": "NESTCON CTF",
+      "externalUrl": "",
+      "published": true,
+      "date": "2026-07-05",
+      "createdAt": "2026-12-13T14:42:27.731Z",
+      "updatedAt": "2026-12-13T14:49:28.967Z"
     }
   ]
 }

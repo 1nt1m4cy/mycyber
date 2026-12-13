@@ -2,7 +2,8 @@ import { Fragment, type ReactNode } from "react";
 import { Sheet } from "./Sheet";
 import { RichText } from "./RichText";
 import { Icon } from "./Icon";
-import { safeUrl } from "../lib/format";
+import { formatDay, readMinutes, safeUrl } from "../lib/format";
+import type { Post, Project } from "../lib/types";
 
 export interface ReaderDoc {
   key: string;
@@ -13,6 +14,30 @@ export interface ReaderDoc {
   fallback: string;
   link?: { href: string; label: string };
 }
+
+export const projectDoc = (p: Project): ReaderDoc => ({
+  key: `project:${p.id}`,
+  title: p.title,
+  meta: [p.tag, p.year],
+  tags: p.stack,
+  html: p.body,
+  fallback: p.description,
+  link: p.link ? { href: p.link, label: /github\.com/i.test(p.link) ? "View on GitHub" : "Open project" } : undefined,
+});
+
+export const postDoc = (p: Post): ReaderDoc => {
+  const external = safeUrl(p.externalUrl);
+  const minutes = external ? 0 : readMinutes(p.content);
+  return {
+    key: `post:${p.id}`,
+    title: p.title,
+    meta: [formatDay(p.date), minutes ? `${minutes} min read` : ""],
+    tags: p.tag ? [p.tag] : [],
+    html: external ? "" : p.content,
+    fallback: p.excerpt,
+    link: external ? { href: external, label: "Read the original" } : undefined,
+  };
+};
 
 export function Reader({ doc, open, onClose }: { doc: ReaderDoc | null; open: boolean; onClose: () => void }) {
   const href = doc?.link ? safeUrl(doc.link.href) : "";

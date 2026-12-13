@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Content, Post, Project } from "./lib/types";
 import { fetchLive } from "./lib/content";
-import { formatDay, readMinutes, safeUrl } from "./lib/format";
 import { useActiveSection, useScrolled } from "./hooks/useActiveSection";
 import { Footer, TabBar, Topbar } from "./components/Chrome";
 import { Hero } from "./components/Hero";
@@ -10,34 +9,10 @@ import { Work, Writeups } from "./components/Rows";
 import { Certifications } from "./components/Certifications";
 import { About } from "./components/About";
 import { Contact } from "./components/Contact";
-import { Reader, type ReaderDoc } from "./components/Reader";
+import { Reader, postDoc, projectDoc, type ReaderDoc } from "./components/Reader";
 
 const SECTIONS = ["top", "expertise", "work", "certifications", "writeups", "about", "contact"] as const;
 const POST_PARAM = "post";
-
-const projectDoc = (p: Project): ReaderDoc => ({
-  key: `project:${p.id}`,
-  title: p.title,
-  meta: [p.tag, p.year],
-  tags: p.stack,
-  html: p.body,
-  fallback: p.description,
-  link: p.link ? { href: p.link, label: /github\.com/i.test(p.link) ? "View on GitHub" : "Open project" } : undefined,
-});
-
-const postDoc = (p: Post): ReaderDoc => {
-  const external = safeUrl(p.externalUrl);
-  const minutes = external ? 0 : readMinutes(p.content);
-  return {
-    key: `post:${p.id}`,
-    title: p.title,
-    meta: [formatDay(p.date), minutes ? `${minutes} min read` : ""],
-    tags: p.tag ? [p.tag] : [],
-    html: external ? "" : p.content,
-    fallback: p.excerpt,
-    link: external ? { href: external, label: "Read the original" } : undefined,
-  };
-};
 
 function setPostParam(slug: string) {
   const url = new URL(location.href);
