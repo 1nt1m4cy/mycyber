@@ -1,5 +1,6 @@
 import type { Cert, CertCategory, Content, Post, Profile, Project } from "./types";
-import { normalizeDate } from "./format";
+import { normalizeDate, readMinutes, safeUrl } from "./format";
+import { postPreview } from "./preview";
 
 // Everything that reaches the UI passes through here, whether it came from the
 // bundled snapshot or the live API. Unknown fields are dropped, types are coerced
@@ -69,17 +70,21 @@ const project = (r: Raw): Project => ({
   body: str(r.body, 200_000),
 });
 
-const post = (r: Raw): Post => ({
-  id: str(r.id, 80),
-  title: str(r.title, 200),
-  slug: str(r.slug, 120),
-  excerpt: str(r.excerpt, 1200),
-  content: str(r.content, 400_000),
-  coverImage: url(r.coverImage),
-  tag: str(r.tag, 80),
-  externalUrl: url(r.externalUrl),
-  date: normalizeDate(r.date),
-});
+const post = (r: Raw): Post => {
+  const p = {
+    id: str(r.id, 80),
+    title: str(r.title, 200),
+    slug: str(r.slug, 120),
+    excerpt: str(r.excerpt, 1200),
+    content: str(r.content, 400_000),
+    coverImage: url(r.coverImage),
+    tag: str(r.tag, 80),
+    externalUrl: url(r.externalUrl),
+    date: normalizeDate(r.date),
+  };
+  const minutes = safeUrl(p.externalUrl) ? 0 : readMinutes(p.content);
+  return { ...p, minutes, preview: postPreview(p) };
+};
 
 export const EMPTY: Content = { profile: profile({}), certs: [], projects: [], posts: [] };
 
@@ -106,9 +111,11 @@ export async function fetchLive(signal: AbortSignal): Promise<Content | null> {
   try {
     const res = await fetch(`${API_BASE}/api/all`, {
       signal: ctrl.signal,
-      credentials: "omit",
+      // Mirrors the <link rel="preload" as="fetch" crossorigin="anonymous"> in index.html
+      // (same URL, credentials mode and headers) so the request that started with the HTML
+      // is reused instead of sent twice. Cross-origin, so no cookies are sent.
+      credentials: "same-origin",
       referrerPolicy: "strict-origin-when-cross-origin",
-      headers: { Accept: "application/json" },
     });
     if (!res.ok || !(res.headers.get("content-type") || "").includes("application/json")) return null;
     return normalize(await res.json());

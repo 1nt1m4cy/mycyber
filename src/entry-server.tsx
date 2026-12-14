@@ -2,8 +2,7 @@ import DOMPurify from "dompurify";
 import { JSDOM } from "jsdom";
 import { StrictMode } from "react";
 import { renderToString } from "react-dom/server";
-import snapshot from "../content.json";
-import { EMPTY, normalize } from "./lib/content";
+import snapshot from "virtual:snapshot";
 import { installSanitizer } from "./lib/sanitize";
 import { App } from "./App";
 
@@ -12,10 +11,9 @@ import { App } from "./App";
 installSanitizer(DOMPurify(new JSDOM("").window));
 
 export function render(): string {
-  const initial = normalize(snapshot) ?? EMPTY;
   return renderToString(
     <StrictMode>
-      <App initial={initial} />
+      <App initial={snapshot} />
     </StrictMode>,
   );
 }

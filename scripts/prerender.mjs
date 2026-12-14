@@ -1,4 +1,5 @@
 // Inlines the server-rendered app into dist/index.html, then removes the SSR bundle.
+import { createHash } from "node:crypto";
 import { readFile, rm, writeFile } from "node:fs/promises";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
@@ -33,7 +34,17 @@ const person = {
 // "<" is escaped so CMS text can never close the script element.
 const jsonLd = `<script type="application/ld+json">${JSON.stringify(person).replace(/</g, "\\u003c")}</script>`;
 
-await writeFile(htmlPath, html.replace("<!--app-->", app).replace("<!--jsonld-->", jsonLd));
+// The boot script must run before first paint, and the CSP forbids inline scripts,
+// so it ships as a tiny content-hashed file that is cached immutably.
+const boot = await readFile(`${root}src/boot.js`, "utf8");
+const bootPath = `/assets/boot-${createHash("sha256").update(boot).digest("hex").slice(0, 12)}.js`;
+await writeFile(`${root}dist${bootPath}`, boot);
+if (!html.includes("<!--boot-->")) throw new Error("dist/index.html is missing the <!--boot--> placeholder");
+
+await writeFile(
+  htmlPath,
+  html.replace("<!--app-->", app).replace("<!--jsonld-->", jsonLd).replace("<!--boot-->", `<script src="${bootPath}"></script>`),
+);
 
 // A matching 404 page: same head (styles, fonts, icons), no application script.
 const notFound = html
@@ -42,6 +53,7 @@ const notFound = html
   .replace(/<title>[^<]*<\/title>/, "<title>Page not found · Osman Mohammed Abutazure</title>")
   .replace(/<link rel="canonical"[^>]*>\s*/, "")
   .replace("<!--jsonld-->", "")
+  .replace("<!--boot-->", "")
   .replace(/<noscript>[\s\S]*?<\/noscript>\s*/, "")
   .replace(
     "<!--app-->",

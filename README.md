@@ -16,6 +16,11 @@ the content is readable before any JavaScript runs. After load, the site asks
 the API for the latest published content. Anything published from the admin
 appears without a rebuild; if the API is unreachable, the built snapshot stays.
 Returning to an already-open portfolio tab refreshes it from the API.
+On a refresh, the CMS-driven sections (writeups, projects, certifications) stay
+hidden until that single API response arrives, so writeups that were edited or
+deleted since the last build never flash on screen. If the API fails, the
+snapshot is shown at once; if the app never starts, it appears after a few
+seconds. Without JavaScript nothing is hidden.
 Saved writeup covers, external-link mode, partial dates and profile settings
 are reflected on the site. The "Download CV" buttons (hero, About and Contact)
 follow the profile's CV URL, which points at `public/Osman-Mohammed-Abutazure-CV.pdf`.
@@ -34,10 +39,20 @@ Uploads retain their existing behavior: selecting a file uploads it immediately;
 previewing does not upload it again. CV PDFs have a separate new-tab preview.
 
 Published writeups open in a full-screen reading page in a separate tab, with
-in-place previous/next navigation. The list shows five entries at a time as
-the archive grows. Their covers and article images preserve the uploaded
-aspect ratio and transparent silhouettes instead of being cropped into a
-fixed shape.
+in-place previous/next navigation. The list shows six cards at a time (three
+columns on desktop, a swipeable row on phones) as the archive grows. Each card
+shows its cover in its own frame above the title; covers and article images
+preserve the uploaded aspect ratio and transparent silhouettes instead of being
+cropped into a fixed shape.
+
+Code blocks in writeups are coloured like an editor by a small built-in
+highlighter (`src/lib/highlight.ts`, no third-party dependency). It detects
+terminal sessions, shell, Python, JavaScript, Rust, Lua, XML, config files,
+LDIF, disassembly, templates and LaTeX, and shows a language label, line
+numbers for source code and a copy button. Colouring runs inside the DOMPurify
+pass and only builds text nodes, so the copied text is exactly what was
+written; a block that already contains other markup is left as plain text.
+To force a language, give the inner `<code>` a `language-<name>` class.
 
 The hero portrait has two 4:5 WebP sizes and a separate square headshot for
 phones. Content-hashed site images live under `public/assets/` and receive

@@ -1,4 +1,5 @@
 import type { DOMPurify as Purifier, Config } from "dompurify";
+import { paint } from "./highlight";
 
 // Rich text (project bodies and writeups) is sanitised twice: by the API when it is
 // written, and here before it reaches the DOM. In the browser the result is a
@@ -15,6 +16,11 @@ const CONFIG: Config = {
 let purifier: Purifier | null = null;
 
 export function installSanitizer(instance: Purifier) {
+  // Code blocks are rebuilt from their text as highlighted spans. DOMPurify then
+  // walks the new nodes like any others, so they are sanitised too.
+  instance.addHook("afterSanitizeElements", node => {
+    if (node.nodeName === "PRE") paint(node as Element);
+  });
   instance.addHook("afterSanitizeAttributes", node => {
     if (node.nodeName === "A") {
       const href = node.getAttribute("href") || "";

@@ -47,6 +47,9 @@ export interface Project {
   body: string;
 }
 
+/** What a writeup card shows: an image (cover or first screenshot) or the first commands. */
+export type PostPreview = { kind: "image"; src: string } | { kind: "code"; lines: string[] };
+
 export interface Post {
   id: string;
   title: string;
@@ -57,6 +60,9 @@ export interface Post {
   tag: string;
   externalUrl: string;
   date: string;
+  /** Derived from content by normalize(); kept so card summaries work without the body. */
+  minutes?: number;
+  preview?: PostPreview;
 }
 
 export interface Content {

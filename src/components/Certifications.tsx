@@ -168,55 +168,57 @@ export function Certifications({ certs }: { certs: Cert[] }) {
           title="Certifications"
           lede={`${total} credential${total === 1 ? "" : "s"} across exams, courses, labs and CTFs.`}
         />
-        {total === 0 ? (
-          <p className="empty">Certifications will appear here.</p>
-        ) : (
-          <>
-            {chips.length > 1 && (
-              <div className="filters" role="group" aria-label="Filter certifications">
-                <button className="chip" type="button" aria-pressed={active === "all"} onClick={() => setFilter("all")}>
-                  All <span className="chip__n">{total}</span>
-                </button>
-                {chips.map(k => (
-                  <button className="chip" type="button" key={k} aria-pressed={active === k} onClick={() => setFilter(k)}>
-                    {CATEGORIES[k]} <span className="chip__n">{counts.get(k)}</span>
+        <div className="cms">
+          {total === 0 ? (
+            <p className="empty">Certifications will appear here.</p>
+          ) : (
+            <>
+              {chips.length > 1 && (
+                <div className="filters" role="group" aria-label="Filter certifications">
+                  <button className="chip" type="button" aria-pressed={active === "all"} onClick={() => setFilter("all")}>
+                    All <span className="chip__n">{total}</span>
                   </button>
-                ))}
-              </div>
-            )}
-            <div className="certs">
-              <ul className="cert-list" ref={list} aria-label="Certifications" onKeyDown={onListKey}>
-                {visible.map((c, i) => {
-                  const thumb = safeUrl(c.thumbUrl) || safeUrl(c.imageUrl);
-                  const current = c.id === selected?.id;
-                  return (
-                    <li key={c.id}>
-                      <button
-                        className="cert-item"
-                        type="button"
-                        aria-current={current ? "true" : undefined}
-                        tabIndex={current ? 0 : -1}
-                        onClick={() => choose(i)}
-                      >
-                        <span className="cert-item__thumb">{thumb && <img src={thumb} alt="" loading="lazy" decoding="async" />}</span>
-                        <span className="cert-item__text">
-                          <span className="cert-item__name">{c.name}</span>
-                          <span className="cert-item__meta">
-                            {c.issuer && <span>{c.issuer}</span>}
-                            {c.inProgress ? <span>In progress</span> : c.date && <span className="mono">{formatMonth(c.date)}</span>}
+                  {chips.map(k => (
+                    <button className="chip" type="button" key={k} aria-pressed={active === k} onClick={() => setFilter(k)}>
+                      {CATEGORIES[k]} <span className="chip__n">{counts.get(k)}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+              <div className="certs">
+                <ul className="cert-list" ref={list} aria-label="Certifications" onKeyDown={onListKey}>
+                  {visible.map((c, i) => {
+                    const thumb = safeUrl(c.thumbUrl) || safeUrl(c.imageUrl);
+                    const current = c.id === selected?.id;
+                    return (
+                      <li key={c.id}>
+                        <button
+                          className="cert-item"
+                          type="button"
+                          aria-current={current ? "true" : undefined}
+                          tabIndex={current ? 0 : -1}
+                          onClick={() => choose(i)}
+                        >
+                          <span className="cert-item__thumb">{thumb && <img src={thumb} alt="" loading="lazy" decoding="async" />}</span>
+                          <span className="cert-item__text">
+                            <span className="cert-item__name">{c.name}</span>
+                            <span className="cert-item__meta">
+                              {c.issuer && <span>{c.issuer}</span>}
+                              {c.inProgress ? <span>In progress</span> : c.date && <span className="mono">{formatMonth(c.date)}</span>}
+                            </span>
                           </span>
-                        </span>
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-              {selected && <Detail cert={selected} onOpen={() => setViewer({ open: true, index: selectedIndex })} />}
-            </div>
-            <p className="cert-hint">Tap a certificate to open it full size.</p>
-            <Viewer certs={visible} index={viewer.index} open={viewer.open} onIndex={onIndex} onClose={() => setViewer(v => ({ ...v, open: false }))} />
-          </>
-        )}
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+                {selected && <Detail cert={selected} onOpen={() => setViewer({ open: true, index: selectedIndex })} />}
+              </div>
+              <p className="cert-hint">Tap a certificate to open it full size.</p>
+              <Viewer certs={visible} index={viewer.index} open={viewer.open} onIndex={onIndex} onClose={() => setViewer(v => ({ ...v, open: false }))} />
+            </>
+          )}
+        </div>
       </div>
     </section>
   );

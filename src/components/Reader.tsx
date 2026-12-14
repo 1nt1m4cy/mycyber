@@ -3,6 +3,7 @@ import { Sheet } from "./Sheet";
 import { RichText } from "./RichText";
 import { Icon } from "./Icon";
 import { formatDay, readMinutes, safeUrl } from "../lib/format";
+import { readerCover } from "../lib/preview";
 import type { Post, Project } from "../lib/types";
 
 export interface ReaderDoc {
@@ -35,7 +36,7 @@ export const postDoc = (p: Post): ReaderDoc => {
     title: p.title,
     meta: [formatDay(p.date), minutes ? `${minutes} min read` : ""],
     tags: p.tag ? [p.tag] : [],
-    coverImage: safeUrl(p.coverImage),
+    coverImage: readerCover(p),
     fullPageHref: p.slug ? `/?read=${encodeURIComponent(p.slug)}` : undefined,
     html: external ? "" : p.content,
     fallback: p.excerpt,

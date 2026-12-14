@@ -135,7 +135,7 @@ for (const [name, viewport] of [["desktop", DESKTOP], ["phone", PHONE]]) {
       await expect(page.locator(".contact__email")).toHaveAttribute("href", `mailto:${p.email}`);
       await expect(page.locator(".identity__handle")).toHaveText(p.handle);
       await expect(page.locator(".projects > li")).toHaveCount(snapshot.projects.length);
-      await expect(page.locator(".posts > li")).toHaveCount(snapshot.posts.filter(x => x.published !== false).length);
+      await expect(page.locator(".posts > li")).toHaveCount(Math.min(snapshot.posts.filter(x => x.published !== false).length, 6));
       await expect(page.locator(".cert-item")).toHaveCount(snapshot.certs.length);
       await expect(page.locator('[data-stat="certs"], .facts__item').filter({ hasText: "Certifications" }).locator("dd")).toHaveText(
         String(snapshot.certs.filter(c => !c.inProgress).length),
@@ -443,7 +443,46 @@ test.describe("live content", () => {
     await expect(page.locator(".full-writeup h1")).toHaveText("Older research");
   });
 
-  test("writeup browsing paginates six cards in two columns and preserves cover-image proportions", async ({ page }) => {
+  test("code blocks are coloured by language, keep their exact text and copy it", async ({ page, context }) => {
+    const errors = watchErrors(page);
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    const shell = "$ nmap -sV 10.10.11.5\nPORT   STATE SERVICE\n22/tcp open  ssh";
+    const python = 'import os\ndef run(cmd):\n    return os.system(cmd)  # "x" -> y';
+    const live = clone();
+    live.posts = [{
+      id: "p-code", title: "Coloured code", slug: "coloured", date: "2026-12-03",
+      content:
+        `<pre><code>${shell}</code></pre><pre><code>${python}</code></pre>` +
+        '<pre><code>&lt;img src=x onerror="window.pwned=1"&gt;</code></pre>' +
+        '<pre>plain <img src="/profile.webp" onerror="window.pwned=1"> text</pre>',
+    }];
+    await mockApi(page, { content: live });
+    await page.goto("/?read=coloured");
+    const blocks = page.locator(".full-writeup__body pre");
+    await expect(blocks).toHaveCount(4);
+    await expect(blocks.nth(0)).toHaveClass("code code--terminal");
+    await expect(blocks.nth(0).locator("code")).toHaveText(shell);
+    await expect(blocks.nth(0).locator(".t-m")).toHaveText("nmap");
+    await expect(blocks.nth(0).locator(".t-ok")).toHaveText("open");
+    await expect(blocks.nth(1)).toHaveClass("code code--python");
+    await expect(blocks.nth(1).locator("code")).toHaveText(python);
+    await expect(blocks.nth(1).locator(".t-k").first()).toHaveText("import");
+    await expect(blocks.nth(1).locator(".t-c")).toHaveText('# "x" -> y');
+    // Escaped markup stays text; a block that already holds other elements is left alone.
+    await expect(blocks.nth(2).locator("code")).toHaveText('<img src=x onerror="window.pwned=1">');
+    await expect(blocks.nth(2).locator("img")).toHaveCount(0);
+    await expect(blocks.nth(3)).not.toHaveClass(/code--/);
+    await expect(blocks.nth(3).locator("[onerror]")).toHaveCount(0);
+
+    const copy = blocks.nth(1).getByRole("button", { name: "Copy python snippet" });
+    await copy.click();
+    await expect(copy).toHaveText("Copied");
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(python);
+    expect(await page.evaluate(() => window.pwned)).toBeUndefined();
+    expect(errors.filter(e => !/^Executing inline event handler .* The action has been blocked\.$/.test(e))).toEqual([]);
+  });
+
+  test("writeup browsing paginates six cards in three columns and preserves cover-image proportions", async ({ page }) => {
     const live = clone();
     live.posts = Array.from({ length: 12 }, (_, i) => ({
       id: `page-${i + 1}`,
@@ -465,10 +504,12 @@ test.describe("live content", () => {
     await expect(list.locator(".row")).toHaveCount(6);
     await expect(page.locator(".posts-pagination")).toContainText("Showing 1–6 of 12");
     await expect(page.locator(".posts + .posts-pagination")).toHaveCount(1);
-    const [first, second, third] = await list.locator(".row").evaluateAll(rows => rows.slice(0, 3).map(r => r.getBoundingClientRect().toJSON()));
+    const [first, second, third, fourth] = await list.locator(".row").evaluateAll(rows => rows.slice(0, 4).map(r => r.getBoundingClientRect().toJSON()));
     expect(second.top).toBeCloseTo(first.top, 0);
+    expect(third.top).toBeCloseTo(first.top, 0);
     expect(second.left).toBeGreaterThan(first.right);
-    expect(third.top).toBeGreaterThanOrEqual(first.bottom);
+    expect(third.left).toBeGreaterThan(second.right);
+    expect(fourth.top).toBeGreaterThanOrEqual(first.bottom);
     const thumbnail = list.locator(".post-cover").first();
     await thumbnail.scrollIntoViewIfNeeded();
     await expect.poll(() => thumbnail.evaluate(img => img.naturalWidth)).toBeGreaterThan(0);
@@ -542,6 +583,98 @@ test.describe("live content", () => {
     await expect(row.locator("img")).toHaveCount(0);
   });
 
+  test("every writeup card has a preview: its cover, else its first screenshot, else its commands", async ({ page }) => {
+    const live = clone();
+    const base = { date: "2026-12-01", excerpt: "Summary", externalUrl: "" };
+    live.posts = [
+      { ...base, id: "cover", slug: "cover", title: "With cover", coverImage: "/cover.svg", content: '<p>x</p><img src="/shot-a.svg" alt="">' },
+      { ...base, id: "shot", slug: "shot", title: "With screenshot", coverImage: "", content: '<p>Intro</p><p><img src="/shot-b.svg" alt="Nmap"></p><img src="/shot-c.svg" alt="">' },
+      { ...base, id: "code", slug: "code", title: "Only commands", coverImage: "", content: "<p>Recon</p><pre><code>$ nmap -sV 10.10.11.5\n\nPORT   STATE SERVICE\n22/tcp open  ssh</code></pre>" },
+      { ...base, id: "text", slug: "text", title: "Only prose", coverImage: "", content: "<p>Notes</p>" },
+    ];
+    await page.route(/\/(cover|shot-[abc])\.svg$/, route => route.fulfill({
+      contentType: "image/svg+xml",
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200"><circle cx="100" cy="100" r="100" fill="#26d997"/></svg>',
+    }));
+    await mockApi(page, { content: live });
+    await page.goto("/");
+    const card = title => page.locator(".posts .row").filter({ hasText: title });
+    await expect(card("With cover").locator(".post-cover")).toHaveAttribute("src", "/cover.svg");
+    await expect(card("With screenshot").locator(".post-cover")).toHaveAttribute("src", "/shot-b.svg");
+    await expect(card("Only commands").locator("img")).toHaveCount(0);
+    await expect(card("Only commands").locator(".post-term__code")).toContainText("$ nmap -sV 10.10.11.5");
+    await expect(card("Only commands").locator(".post-term__code .t-pr")).toHaveText("$ ");
+    await expect(card("Only commands").locator(".post-term__code .t-m")).toHaveText("nmap");
+    await expect(card("Only prose").locator(".post-term")).toContainText("cat text.md");
+    // The thumbnail is decorative: the card title already names the writeup.
+    await expect(card("With screenshot").locator(".post-cover")).toHaveAttribute("alt", "");
+    // A cover that already appears in the body is not shown twice in the reader.
+    live.posts[1].coverImage = "/shot-b.svg";
+    await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+    await card("With screenshot").getByRole("button", { name: "With screenshot" }).click();
+    const reader = page.getByRole("dialog", { name: "With screenshot" });
+    await expect(reader.locator(".reader__cover")).toHaveCount(0);
+    await expect(reader.locator('img[src="/shot-b.svg"]')).toHaveCount(1);
+  });
+
+  test("a refresh never flashes stale or deleted content before the live API answers", async ({ page }) => {
+    const live = clone();
+    live.posts = [{ id: "fresh", slug: "fresh", title: "Fresh writeup", date: "2026-12-12", excerpt: "New", content: "<p>New</p>" }];
+    live.projects = [];
+    live.profile.stats = { ...live.profile.stats, writeups: "", projects: "" };
+    const stale = snapshot.posts.map(p => p.title);
+    expect(stale.length).toBeGreaterThan(1);
+    // Records what is actually painted, frame by frame, from the very first frame.
+    await page.addInitScript(() => {
+      const seen = (window.__seen = new Set());
+      const tick = () => {
+        for (const el of document.querySelectorAll(".posts .row__title, .facts dd")) {
+          if (el.checkVisibility({ visibilityProperty: true, opacityProperty: true })) seen.add(el.textContent.trim());
+        }
+        requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    });
+    let release;
+    const gate = new Promise(r => (release = r));
+    await page.route("**/api/**", async route => {
+      await gate;
+      await route.fulfill({ json: live, headers: cors });
+    });
+    await page.goto("/", { waitUntil: "load" });
+    await page.waitForTimeout(600);
+    await expect(page.locator("#writeups .cms")).toBeHidden();
+    release();
+    await expect(page.locator(".posts .row__title")).toHaveText(["Fresh writeup"]);
+    const seen = await page.evaluate(() => [...window.__seen]);
+    expect(seen.filter(t => stale.includes(t))).toEqual([]);
+    expect(seen).not.toContain(String(snapshot.posts.length));
+  });
+
+  test("a refreshed full-page writeup never shows the home page first", async ({ page }) => {
+    const slug = snapshot.posts[0].slug;
+    await page.addInitScript(() => {
+      window.__heroPainted = false;
+      const tick = () => {
+        const hero = document.querySelector(".hero");
+        if (hero?.checkVisibility({ visibilityProperty: true })) window.__heroPainted = true;
+        requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    });
+    let release;
+    const gate = new Promise(r => (release = r));
+    await page.route("**/api/**", async route => {
+      await gate;
+      await route.fulfill({ json: snapshot, headers: cors });
+    });
+    await page.goto(`/?read=${slug}`, { waitUntil: "load" });
+    await page.waitForTimeout(400);
+    release();
+    await expect(page.locator(".full-writeup h1")).toHaveText(snapshot.posts[0].title);
+    expect(await page.evaluate(() => window.__heroPainted)).toBe(false);
+  });
+
   test("a deep link to a missing writeup is dropped once live content settles", async ({ page }) => {
     await mockApi(page);
     await page.goto("/?post=no-such-post");
@@ -552,13 +685,15 @@ test.describe("live content", () => {
   for (const [label, response] of [
     ["non-JSON", { body: "<html>oops</html>", contentType: "text/html" }],
     ["incomplete", { json: { profile: snapshot.profile, certs: [] } }],
+    ["unreachable", null],
   ]) {
     test(`the published snapshot survives a response that is ${label}`, async ({ page }) => {
-      const errors = watchErrors(page);
-      await page.route("**/api/all", r => r.fulfill({ ...response, headers: cors }));
+      const errors = response ? watchErrors(page) : [];
+      await page.route("**/api/all", r => (response ? r.fulfill({ ...response, headers: cors }) : r.abort("failed")));
       await page.goto("/");
-      await page.waitForLoadState("networkidle");
       await expect(page.locator(".cert-item")).toHaveCount(snapshot.certs.length);
+      await expect(page.locator("#writeups .cms")).toBeVisible();
+      await expect(page.locator(".posts .row").first()).toContainText(snapshot.posts[0].title);
       expect(errors).toEqual([]);
     });
   }

@@ -95,7 +95,7 @@ export function Hero({ data }: { data: Content }) {
             {facts.map(f => (
               <div className="facts__item" key={f.key}>
                 <dt>{f.label}</dt>
-                <dd>{f.value}</dd>
+                <dd className="cms">{f.value}</dd>
               </div>
             ))}
           </dl>

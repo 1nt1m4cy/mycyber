@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import type { Post } from "../lib/types";
 import { formatDay, readMinutes, safeUrl } from "../lib/format";
+import { readerCover } from "../lib/preview";
 import { RichText } from "./RichText";
 
 interface FullWriteupProps {
@@ -14,7 +15,7 @@ export function FullWriteup({ post, posts, author, onNavigate }: FullWriteupProp
   const index = posts.findIndex(item => item.slug === post.slug);
   const previous = index > 0 ? posts[index - 1] : null;
   const next = index >= 0 && index < posts.length - 1 ? posts[index + 1] : null;
-  const cover = safeUrl(post.coverImage);
+  const cover = readerCover(post);
   const original = safeUrl(post.externalUrl);
   const minutes = original ? 0 : readMinutes(post.content);
 
@@ -94,7 +95,7 @@ export function FullWriteup({ post, posts, author, onNavigate }: FullWriteupProp
 
 export function FullWriteupUnavailable({ loading = false }: { loading?: boolean }) {
   return (
-    <main className="full-writeup-state" aria-live="polite">
+    <main className={`full-writeup-state${loading ? " full-writeup-state--loading" : ""}`} aria-live="polite">
       <p className="full-writeup-state__code">{loading ? "LOADING" : "404"}</p>
       <h1>{loading ? "Opening the writeup…" : "Writeup not found"}</h1>
       <p>{loading ? "The latest published content is on its way." : "This writeup may have been unpublished or moved."}</p>
