@@ -16,11 +16,14 @@ the content is readable before any JavaScript runs. After load, the site asks
 the API for the latest published content. Anything published from the admin
 appears without a rebuild; if the API is unreachable, the built snapshot stays.
 Returning to an already-open portfolio tab refreshes it from the API.
-On a refresh, the CMS-driven sections (writeups, projects, certifications) stay
-hidden until that single API response arrives, so writeups that were edited or
-deleted since the last build never flash on screen. If the API fails, the
-snapshot is shown at once; if the app never starts, it appears after a few
-seconds. Without JavaScript nothing is hidden.
+On a refresh, the CMS-driven sections (writeups, projects, certifications) keep
+their card outlines but show shimmering skeleton placeholders instead of text
+until that single API response arrives, so writeups that were edited or deleted
+since the last build never flash on screen. If the API fails, the snapshot is
+shown at once; if the app never starts, the boot script's `js-late` class
+releases it after six seconds. Without JavaScript nothing is hidden. A refreshed
+`?read=` link shows a reading-page skeleton (prerendered into `index.html` and
+then drawn by the app) instead of the home page until the writeup is ready.
 Saved writeup covers, external-link mode, partial dates and profile settings
 are reflected on the site. The "Download CV" buttons (hero, About and Contact)
 follow the profile's CV URL, which points at `public/Osman-Mohammed-Abutazure-CV.pdf`.
@@ -55,7 +58,10 @@ written; a block that already contains other markup is left as plain text.
 To force a language, give the inner `<code>` a `language-<name>` class.
 
 The hero portrait has two 4:5 WebP sizes and a separate square headshot for
-phones. Content-hashed site images live under `public/assets/` and receive
+phones. Tapping or clicking it opens the full portrait in a lightbox that grows
+out of the hero image and closes from its close button, Escape or the backdrop;
+the larger image is only fetched once someone reaches for the portrait.
+Content-hashed site images live under `public/assets/` and receive
 immutable one-year browser caching; replacing an image means publishing a new
 filename. The browser selects the portrait size for its viewport and density.
 

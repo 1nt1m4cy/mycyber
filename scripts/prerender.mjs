@@ -7,12 +7,15 @@ const root = fileURLToPath(new URL("../", import.meta.url));
 const ssrDir = `${root}.ssr/`;
 const htmlPath = `${root}dist/index.html`;
 
-const { render } = await import(pathToFileURL(`${ssrDir}entry-server.js`).href);
+const { render, renderReadSkeleton } = await import(pathToFileURL(`${ssrDir}entry-server.js`).href);
 const html = await readFile(htmlPath, "utf8");
 if (!html.includes("<!--app-->")) throw new Error("dist/index.html is missing the <!--app--> placeholder");
 
 const app = render();
 if (/<script[\s>]/i.test(app)) throw new Error("Prerendered markup must not contain script elements");
+if (!html.includes("<!--read-skeleton-->")) throw new Error("dist/index.html is missing the <!--read-skeleton--> placeholder");
+const readSkeleton = `<div class="read-skeleton" aria-hidden="true">${renderReadSkeleton()}</div>`;
+if (/<script[\s>]|\son\w+=/i.test(readSkeleton)) throw new Error("The reader skeleton must be inert markup");
 
 // Structured data for search and link previews, built from the same snapshot as the page.
 const { profile } = JSON.parse(await readFile(`${root}content.json`, "utf8"));
@@ -43,7 +46,11 @@ if (!html.includes("<!--boot-->")) throw new Error("dist/index.html is missing t
 
 await writeFile(
   htmlPath,
-  html.replace("<!--app-->", app).replace("<!--jsonld-->", jsonLd).replace("<!--boot-->", `<script src="${bootPath}"></script>`),
+  html
+    .replace("<!--app-->", app)
+    .replace("<!--read-skeleton-->", readSkeleton)
+    .replace("<!--jsonld-->", jsonLd)
+    .replace("<!--boot-->", `<script src="${bootPath}"></script>`),
 );
 
 // A matching 404 page: same head (styles, fonts, icons), no application script.
@@ -54,6 +61,7 @@ const notFound = html
   .replace(/<link rel="canonical"[^>]*>\s*/, "")
   .replace("<!--jsonld-->", "")
   .replace("<!--boot-->", "")
+  .replace("<!--read-skeleton-->", "")
   .replace(/<noscript>[\s\S]*?<\/noscript>\s*/, "")
   .replace(
     "<!--app-->",

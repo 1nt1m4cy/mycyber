@@ -1,8 +1,10 @@
+import { useCallback, useRef, useState } from "react";
 import type { Content } from "../lib/types";
 import { mailto, safeUrl } from "../lib/format";
 import { stats } from "../lib/content";
 import { CvLink } from "./CvLink";
 import { Icon, type IconName } from "./Icon";
+import { PortraitViewer } from "./PortraitViewer";
 
 export function socialLinks(profile: Content["profile"]) {
   const links: { key: string; label: string; icon: IconName; href: string; external: boolean }[] = [];
@@ -27,6 +29,10 @@ export function Hero({ data }: { data: Content }) {
     { key: "projects", label: "Case studies", value: s.projects },
     { key: "writeups", label: "Published writeups", value: s.writeups },
   ].filter(f => f.value);
+  // 0: nothing loaded, 1: viewer mounted (the touch began, so the image starts early), 2: open.
+  const [viewer, setViewer] = useState<0 | 1 | 2>(0);
+  const portrait = useRef<HTMLButtonElement>(null);
+  const closeViewer = useCallback(() => setViewer(1), []);
 
   return (
     <section className="hero" id="top" aria-labelledby="hero-name">
@@ -74,19 +80,29 @@ export function Hero({ data }: { data: Content }) {
           </ul>
         </div>
         <figure className="hero__portrait">
-          <picture>
-            <source media="(max-width: 47.99rem)" srcSet="/assets/avatar-1nt1m4cy-222686e18717.webp" width={360} height={360} />
-            <img
-              src="/assets/profile-6a0873e9f2d9.webp"
-              srcSet="/assets/profile-640-ca4b5926c131.webp 640w, /assets/profile-6a0873e9f2d9.webp 1240w"
-              sizes="(min-width: 144rem) 620px, (min-width: 112.5rem) 558px, (min-width: 82rem) 496px, 42vw"
-              width={1240}
-              height={1550}
-              alt={`Portrait of ${profile.name}`}
-              fetchPriority="high"
-              decoding="async"
-            />
-          </picture>
+          <button
+            ref={portrait}
+            className="hero__portrait-btn"
+            type="button"
+            aria-haspopup="dialog"
+            aria-label={`View portrait of ${profile.name}`}
+            onPointerDown={() => setViewer(v => v || 1)}
+            onClick={() => setViewer(2)}
+          >
+            <picture>
+              <source media="(max-width: 47.99rem)" srcSet="/assets/avatar-1nt1m4cy-222686e18717.webp" width={360} height={360} />
+              <img
+                src="/assets/profile-6a0873e9f2d9.webp"
+                srcSet="/assets/profile-640-ca4b5926c131.webp 640w, /assets/profile-6a0873e9f2d9.webp 1240w"
+                sizes="(min-width: 144rem) 620px, (min-width: 112.5rem) 558px, (min-width: 82rem) 496px, 42vw"
+                width={1240}
+                height={1550}
+                alt={`Portrait of ${profile.name}`}
+                fetchPriority="high"
+                decoding="async"
+              />
+            </picture>
+          </button>
         </figure>
       </div>
       {facts.length > 0 && (
@@ -101,6 +117,7 @@ export function Hero({ data }: { data: Content }) {
           </dl>
         </div>
       )}
+      {viewer > 0 && <PortraitViewer open={viewer === 2} name={profile.name} role={profile.role} origin={portrait} onClose={closeViewer} />}
     </section>
   );
 }

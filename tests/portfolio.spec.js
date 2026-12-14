@@ -178,6 +178,36 @@ for (const [name, viewport] of [["desktop", DESKTOP], ["phone", PHONE]]) {
       await noHorizontalOverflow(page);
     });
 
+    test("the portrait opens full size and closes back to the page", async ({ page }) => {
+      await mockApi(page);
+      await page.goto("/");
+      const name = snapshot.profile.name;
+      const portrait = page.getByRole("button", { name: `View portrait of ${name}` });
+      const viewer = page.getByRole("dialog", { name: `Portrait of ${name}` });
+      const close = viewer.getByRole("button", { name: "Close portrait" });
+      await expect(viewer).toHaveCount(0);
+      await portrait.click();
+      await expect(viewer).toBeVisible();
+      await expect(close).toBeFocused();
+      await expect(viewer.locator("figcaption")).toContainText(name);
+      const photo = viewer.locator("img");
+      await expect.poll(() => photo.evaluate(img => img.complete && img.naturalWidth)).toBeGreaterThan(0);
+      const box = await photo.evaluate(img => {
+        const r = img.getBoundingClientRect();
+        return { ratio: r.width / r.height, natural: img.naturalWidth / img.naturalHeight, inView: r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth };
+      });
+      expect(box.ratio).toBeCloseTo(box.natural, 2);
+      expect(box.inView).toBe(true);
+      await close.click();
+      await expect(viewer).toBeHidden();
+      await expect(portrait).toBeFocused();
+      await portrait.click();
+      await expect(viewer).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(viewer).toBeHidden();
+      await noHorizontalOverflow(page);
+    });
+
     test("every social link points at the profile's destinations and opens safely", async ({ page }) => {
       await mockApi(page);
       await page.goto("/");
@@ -644,6 +674,14 @@ test.describe("live content", () => {
     await page.goto("/", { waitUntil: "load" });
     await page.waitForTimeout(600);
     await expect(page.locator("#writeups .cms")).toBeHidden();
+    // Cards keep their outline and shimmer where the text will be.
+    await expect(page.locator(".posts .row").first()).toBeVisible();
+    const bar = await page.locator(".posts .row__title").first().evaluate(el => {
+      const cs = getComputedStyle(el, "::before");
+      return { visibility: cs.visibility, width: parseFloat(cs.width), animation: cs.animationName };
+    });
+    expect(bar).toEqual({ visibility: "visible", width: expect.any(Number), animation: "sk-shimmer" });
+    expect(bar.width).toBeGreaterThan(0);
     release();
     await expect(page.locator(".posts .row__title")).toHaveText(["Fresh writeup"]);
     const seen = await page.evaluate(() => [...window.__seen]);
@@ -670,6 +708,7 @@ test.describe("live content", () => {
     });
     await page.goto(`/?read=${slug}`, { waitUntil: "load" });
     await page.waitForTimeout(400);
+    await expect(page.locator(".full-writeup--skeleton").first()).toBeVisible();
     release();
     await expect(page.locator(".full-writeup h1")).toHaveText(snapshot.posts[0].title);
     expect(await page.evaluate(() => window.__heroPainted)).toBe(false);

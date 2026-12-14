@@ -93,13 +93,44 @@ export function FullWriteup({ post, posts, author, onNavigate }: FullWriteupProp
   );
 }
 
-export function FullWriteupUnavailable({ loading = false }: { loading?: boolean }) {
+// The reading page's shape in placeholder bars, shown while the live content is on
+// its way. The build also renders it into index.html, outside the app root, so a
+// direct link paints this layout before any JavaScript has run.
+export function FullWriteupSkeleton() {
+  const bar = (cls: string, n = 1) => Array.from({ length: n }, (_, i) => <span className={`sk ${cls}`} key={i} />);
   return (
-    <main className={`full-writeup-state${loading ? " full-writeup-state--loading" : ""}`} aria-live="polite">
-      <p className="full-writeup-state__code">{loading ? "LOADING" : "404"}</p>
-      <h1>{loading ? "Opening the writeup…" : "Writeup not found"}</h1>
-      <p>{loading ? "The latest published content is on its way." : "This writeup may have been unpublished or moved."}</p>
-      {!loading && <a className="btn btn--accent" href="/#writeups">Back to all writeups</a>}
+    <div className="full-writeup full-writeup--skeleton" aria-hidden="true">
+      <div className="full-writeup__top">
+        {bar("sk--back")}
+        {bar("sk--count")}
+        {bar("sk--brand")}
+      </div>
+      <div className="full-writeup__main">
+        {bar("sk--eyebrow")}
+        <div className="sk-title">{bar("sk--h1", 2)}</div>
+        <div className="sk-text sk-text--lede">{bar("sk--line", 2)}</div>
+        {bar("sk--cover")}
+        <div className="sk-text">{bar("sk--line", 6)}</div>
+      </div>
+    </div>
+  );
+}
+
+export function FullWriteupUnavailable({ loading = false }: { loading?: boolean }) {
+  if (loading) {
+    return (
+      <main className="full-writeup-loading" aria-busy="true" aria-live="polite">
+        <p className="sr-only">Loading writeup</p>
+        <FullWriteupSkeleton />
+      </main>
+    );
+  }
+  return (
+    <main className="full-writeup-state" aria-live="polite">
+      <p className="full-writeup-state__code">404</p>
+      <h1>Writeup not found</h1>
+      <p>This writeup may have been unpublished or moved.</p>
+      <a className="btn btn--accent" href="/#writeups">Back to all writeups</a>
     </main>
   );
 }

@@ -166,7 +166,11 @@ export function Certifications({ certs }: { certs: Cert[] }) {
         <SectionHead
           id="certs-title"
           title="Certifications"
-          lede={`${total} credential${total === 1 ? "" : "s"} across exams, courses, labs and CTFs.`}
+          lede={
+            <>
+              <span className="cms cms-num">{total}</span> credential{total === 1 ? "" : "s"} across exams, courses, labs and CTFs.
+            </>
+          }
         />
         <div className="cms">
           {total === 0 ? (

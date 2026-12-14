@@ -181,9 +181,15 @@ p { text-wrap: pretty; }
   position: sticky; top: 0; z-index: 40;
   background: var(--ink);
   border-bottom: 1px solid transparent;
-  transition: border-color 0.3s var(--ease);
+  transition: border-color 0.3s var(--ease), background-color 0.3s var(--ease);
 }
 .topbar.is-scrolled { border-bottom-color: var(--line); }
+@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+  .topbar.is-scrolled {
+    background: color-mix(in oklab, var(--ink) 76%, transparent);
+    -webkit-backdrop-filter: saturate(150%) blur(18px); backdrop-filter: saturate(150%) blur(18px);
+  }
+}
 .topbar__inner {
   display: flex; align-items: center; gap: 2rem;
   height: var(--topbar-h);
@@ -267,6 +273,16 @@ p { text-wrap: pretty; }
   -webkit-mask-image: linear-gradient(to bottom, #000 72%, transparent 99%);
   mask-image: linear-gradient(to bottom, #000 72%, transparent 99%);
   animation: fade 1.2s var(--ease-out) both 120ms;
+}
+.hero__portrait-btn {
+  display: block; width: 100%; height: 100%; padding: 0; border-radius: inherit;
+  cursor: default; -webkit-tap-highlight-color: transparent;
+}
+.js .hero__portrait-btn { cursor: zoom-in; }
+.hero__portrait-btn:focus-visible { outline-offset: 6px; }
+.hero__portrait-btn img { transition: transform 0.6s var(--ease-out), filter 0.6s var(--ease-out); }
+@media (hover: hover) {
+  .hero__portrait-btn:hover img { transform: scale(1.015); filter: brightness(1.06); }
 }
 
 .facts {
@@ -440,15 +456,73 @@ p { text-wrap: pretty; }
 @media (min-width: 48rem) { .posts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (min-width: 72rem) { .posts { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 
-/* ── Live content gate ─────────────────────────────────────────────────────
+/* ── Live content gate and skeletons ───────────────────────────────────────
    With JavaScript on (the boot script adds .js), CMS-driven content waits for
-   the live API so a stale build snapshot never flashes, then fades in. Without
-   JavaScript nothing is hidden; if the app never starts, the snapshot appears
-   after a few seconds anyway. */
-.cms { transition: opacity 0.35s var(--ease); }
-.js [data-pending] .cms { visibility: hidden; opacity: 0; animation: cms-reveal 0.35s var(--ease) 4s forwards; }
-.js-read #root { visibility: hidden; animation: cms-reveal 0s 4s forwards; }
-@keyframes cms-reveal { to { visibility: visible; opacity: 1; } }
+   the live API so a stale build snapshot never flashes. Meanwhile each card
+   keeps its outline and shows shimmering placeholders where its text and
+   images will be; then the real content fades in. Without JavaScript nothing
+   is hidden; if the app never starts, the boot script's .js-late releases the
+   snapshot after a few seconds. */
+@keyframes sk-shimmer { from { background-position: 100% 0; } to { background-position: 0 0; } }
+.sk,
+.js:not(.js-late) [data-pending] :is(.row__meta, .row__title, .row__desc, .tags li, .row__go, .post-cover-frame, .posts-pagination > *, .chip, .cert-item__thumb, .cert-item__name, .cert-item__meta, .cert-detail__media, .cert-detail__title, .cert-detail__issuer, .cert-detail__desc, .cert-facts dt, .cert-facts dd, .cert-detail__actions > *, .cert-hint, .facts dd, .cms-num)::before {
+  background: linear-gradient(100deg, var(--surface-2) 40%, var(--surface-3) 50%, var(--surface-2) 60%) 0 0 / 300% 100% var(--surface-2);
+  animation: sk-shimmer 1.6s linear infinite;
+}
+.js:not(.js-late) [data-pending] .cms { visibility: hidden; }
+/* Card outlines stay; everything inside them waits. */
+.js:not(.js-late) [data-pending] :is(.projects, .row, .cert-list, .cert-item, .cert-detail) > * { visibility: hidden; }
+.js:not(.js-late) [data-pending] :is(.projects, .row, .cert-list, .cert-item, .cert-detail) { visibility: visible; }
+.js:not(.js-late) [data-pending] :is(.row__meta, .row__title, .row__desc, .tags li, .row__go, .post-cover-frame, .posts-pagination > *, .chip, .cert-item__thumb, .cert-item__name, .cert-item__meta, .cert-detail__media, .cert-detail__title, .cert-detail__issuer, .cert-detail__desc, .cert-facts dt, .cert-facts dd, .cert-detail__actions > *, .cert-hint, .facts dd, .cms-num) { position: relative; }
+.js:not(.js-late) [data-pending] :is(.row__meta, .row__title, .row__desc, .tags li, .row__go, .post-cover-frame, .posts-pagination > *, .chip, .cert-item__thumb, .cert-item__name, .cert-item__meta, .cert-detail__media, .cert-detail__title, .cert-detail__issuer, .cert-detail__desc, .cert-facts dt, .cert-facts dd, .cert-detail__actions > *, .cert-hint, .facts dd, .cms-num)::before {
+  content: ""; visibility: visible; position: absolute; z-index: 1;
+  top: var(--sk-top, 0.2em); bottom: var(--sk-bottom, 0.2em); left: 0; width: var(--sk-w, 100%);
+  border-radius: var(--sk-r, 6px);
+  -webkit-mask: var(--sk-lines, none); mask: var(--sk-lines, none);
+}
+.js:not(.js-late) [data-pending] .row--post .row__go { position: absolute; }
+/* Multi-line text becomes a stack of bars, one per line. */
+.js:not(.js-late) [data-pending] :is(.row__title, .row__desc, .cert-item__name, .cert-detail__title, .cert-detail__desc) {
+  --sk-top: 0; --sk-bottom: 0; --sk-w: 94%; --sk-r: 0;
+  --sk-lines: repeating-linear-gradient(transparent 0 0.18lh, #000 0.18lh 0.82lh, transparent 0.82lh 1lh);
+}
+.js:not(.js-late) [data-pending] .row__desc { --sk-w: 100%; --sk-lines: repeating-linear-gradient(transparent 0 0.28lh, #000 0.28lh 0.72lh, transparent 0.72lh 1lh); }
+.js:not(.js-late) [data-pending] :is(.row__meta, .cert-item__meta, .cert-detail__issuer, .cert-facts dt, .cert-hint) { --sk-w: min(9rem, 60%); --sk-top: auto; --sk-bottom: 0.25em; }
+.js:not(.js-late) [data-pending] .row__meta::before { height: 0.875rem; }
+.js:not(.js-late) [data-pending] :is(.cert-item__meta, .cert-detail__issuer, .cert-facts dt, .cert-hint)::before { height: 0.8em; }
+.js:not(.js-late) [data-pending] :is(.tags li, .row__go, .chip, .posts-pagination .btn, .cert-detail__actions > *) { --sk-top: 0; --sk-bottom: 0; --sk-r: 999px; }
+.js:not(.js-late) [data-pending] :is(.post-cover-frame, .cert-item__thumb) { --sk-top: 0; --sk-bottom: 0; --sk-r: inherit; }
+.js:not(.js-late) [data-pending] .cert-detail__media { --sk-top: 1.5rem; --sk-bottom: 1.5rem; --sk-r: 12px; }
+.js:not(.js-late) [data-pending] .cert-detail__media::before { left: 1.5rem; right: 1.5rem; width: auto; }
+.js:not(.js-late) [data-pending] .posts-pagination p { --sk-w: min(9rem, 100%); --sk-top: calc(50% - 0.45em); --sk-bottom: calc(50% - 0.45em); }
+.js:not(.js-late) [data-pending] .posts-pagination p::before { right: 0; margin-inline: auto; }
+.js:not(.js-late) [data-pending] .facts dd { --sk-top: 0.08em; --sk-bottom: 0.08em; --sk-w: 1.1em; --sk-r: 8px; }
+.js:not(.js-late) [data-pending] .cms-num { --sk-top: 0.15em; --sk-bottom: 0.1em; --sk-r: 4px; }
+/* Released content fades in over its skeleton's place. */
+.js main:not([data-pending]) .cms, .js-late .cms { animation: fade 0.45s var(--ease) both; }
+
+/* Direct writeup links (?read=): the prerendered home page stays hidden and the
+   reading page's skeleton (built into index.html, outside the app) shows until
+   the reader takes over. */
+.read-skeleton { display: none; }
+.js-read:not(.js-late) #root { visibility: hidden; }
+.js-read:not(.js-late) .read-skeleton { display: block; position: fixed; inset: 0; z-index: 60; overflow: hidden; background: var(--ink); }
+.sk { display: block; border-radius: 8px; }
+.full-writeup--skeleton .full-writeup__top { min-height: 4.25rem; }
+.sk--back { justify-self: start; width: 7rem; height: 1.75rem; border-radius: 999px; }
+.sk--count { width: 3.5rem; height: 0.75rem; }
+.sk--brand { justify-self: end; width: min(9rem, 28vw); height: 0.875rem; }
+.sk--eyebrow { width: min(17rem, 70%); height: 0.8125rem; }
+.sk-title { display: grid; gap: 0.18em; margin-top: 1.25rem; font-size: clamp(3rem, 8vw, 5.75rem); }
+.sk--h1 { height: 0.76em; border-radius: 12px; }
+.sk--h1 + .sk--h1 { width: 64%; }
+.sk-text { display: grid; gap: 0.875rem; margin-top: clamp(2rem, 5vw, 3.5rem); }
+.sk-text--lede { max-width: 44rem; margin-top: 1.75rem; }
+.sk--line { height: 0.875rem; }
+.sk-text--lede .sk--line { height: 1.125rem; }
+.sk--line:last-child { width: 72%; }
+.sk--cover { aspect-ratio: 16 / 9; margin-top: clamp(2rem, 5vw, 3.5rem); border-radius: var(--radius-lg); }
+.full-writeup-loading { display: block; }
 
 .empty {
   padding: 2.5rem; border: 1px dashed var(--line-strong); border-radius: var(--radius-lg);
@@ -713,6 +787,56 @@ dialog.sheet.is-dragging { transition: none; }
 .sheet__meta { color: var(--muted); font-size: 0.875rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sheet__body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 2.25rem clamp(1.5rem, 5vw, 3.5rem) 3rem; }
 
+/* Portrait lightbox: a full-screen native dialog; the frame grows out of the
+   hero portrait (WAAPI in PortraitViewer) and the backdrop blurs the page. */
+dialog.portrait-box {
+  position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none;
+  margin: 0; padding: max(4.5rem, env(safe-area-inset-top)) 1.25rem max(2rem, env(safe-area-inset-bottom));
+  border: 0; background: transparent; color: var(--text);
+  overflow: hidden; overscroll-behavior: contain;
+}
+dialog.portrait-box[open] { display: grid; place-items: center; }
+dialog.portrait-box::backdrop {
+  background: color-mix(in oklab, var(--ink) 84%, transparent);
+  -webkit-backdrop-filter: blur(16px) saturate(120%); backdrop-filter: blur(16px) saturate(120%);
+  opacity: 1;
+  transition: opacity 0.3s var(--ease), overlay 0.3s allow-discrete, display 0.3s allow-discrete;
+}
+@starting-style { dialog.portrait-box[open]::backdrop { opacity: 0; } }
+dialog.portrait-box.is-closing::backdrop { opacity: 0; }
+.portrait-box__figure { display: grid; justify-items: center; gap: 1.25rem; pointer-events: none; }
+.portrait-box__frame {
+  position: relative; overflow: hidden; pointer-events: auto;
+  width: min(86vw, 28rem, (100dvh - 13rem) * 0.8); aspect-ratio: 4 / 5;
+  border-radius: 28px; transform-origin: 50% 0;
+  background:
+    radial-gradient(80% 60% at 50% 30%, color-mix(in oklab, var(--mint) 26%, transparent), transparent 70%),
+    linear-gradient(to bottom, var(--surface-2), var(--ink));
+  box-shadow: 0 0 0 1px var(--line), 0 40px 120px -30px rgb(0 0 0 / 0.9), 0 0 90px -40px color-mix(in oklab, var(--mint) 60%, transparent);
+}
+.portrait-box__frame img {
+  position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 0;
+  opacity: 0; transition: opacity 0.4s var(--ease);
+}
+.portrait-box__frame.is-ready img { opacity: 1; }
+.portrait-box__caption { display: grid; justify-items: center; gap: 0.25rem; text-align: center; pointer-events: auto; }
+.portrait-box__caption strong { font-size: 1.375rem; font-stretch: 75%; font-weight: 600; letter-spacing: -0.015em; }
+.portrait-box__caption span { color: var(--muted); font-size: 0.9375rem; }
+.portrait-box__close {
+  position: absolute; z-index: 2;
+  top: max(1rem, env(safe-area-inset-top)); right: max(1rem, env(safe-area-inset-right));
+  display: grid; place-items: center; width: 3rem; height: 3rem; border-radius: 999px;
+  background: color-mix(in oklab, var(--paper) 12%, transparent); color: var(--text);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--paper) 16%, transparent);
+  -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+  transition: background-color 0.2s var(--ease), transform 0.15s var(--ease);
+}
+.portrait-box__close:hover { background: color-mix(in oklab, var(--paper) 20%, transparent); }
+.portrait-box__close:active { transform: scale(0.92); }
+.portrait-box__close .icon { width: 1.375rem; height: 1.375rem; }
+dialog.portrait-box[open] :is(.portrait-box__caption, .portrait-box__close) { animation: rise 0.5s var(--ease-out) 0.18s both; }
+dialog.portrait-box.is-closing :is(.portrait-box__caption, .portrait-box__close) { animation: fade-out 0.15s var(--ease) forwards; }
+
 .reader__title { font-size: clamp(2rem, 4.5vw, 3.25rem); font-stretch: 75%; line-height: 0.98; letter-spacing: -0.025em; }
 .reader__cover { display: block; width: auto; height: auto; max-width: 100%; max-height: min(55vh, 36rem); margin: 1.5rem auto 0; object-fit: contain; }
 .reader .tags { margin-top: 1.25rem; }
@@ -757,8 +881,6 @@ dialog.sheet.is-dragging { transition: none; }
 .full-writeup-state h1 { font-size: clamp(2.5rem, 7vw, 4rem); }
 .full-writeup-state > p:not(.full-writeup-state__code) { color: var(--muted); }
 .full-writeup-state .btn { margin-top: 0.5rem; }
-/* A fast load never shows the loading note; a slow one fades it in. */
-.full-writeup-state--loading { opacity: 0; animation: fade 0.4s var(--ease) 0.6s forwards; }
 .prose h2, .prose h3, .prose h4 { margin-top: 2em; color: var(--text); font-stretch: 87.5%; letter-spacing: -0.01em; }
 .prose h2 { font-size: 1.625rem; }
 .prose h3 { font-size: 1.3125rem; }
@@ -898,6 +1020,37 @@ dialog.sheet--viewer { width: min(76rem, calc(100vw - 3rem)); height: min(92vh, 
 /* ── Motion ────────────────────────────────────────────────────────────── */
 @keyframes rise { from { opacity: 0; transform: translateY(0.35em); } to { opacity: 1; transform: none; } }
 @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes fade-out { to { opacity: 0; } }
+@keyframes reveal { from { opacity: 0; transform: translateY(1.75rem); } }
+@keyframes pulse { 0% { box-shadow: 0 0 0 0 color-mix(in oklab, var(--mint) 55%, transparent); } 70%, 100% { box-shadow: 0 0 0 0.5rem transparent; } }
+
+/* Sections ease up into place as they scroll into view (scroll-driven, so it
+   costs no JavaScript and stays in sync with the finger on phones). */
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    :is(.section__head, .skills, .projects > li, .posts, .filters, .certs, .about__text, .about__side, .timeline, .langs, .contact__intro, .form) {
+      animation: reveal linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 9rem;
+    }
+  }
+}
+
+/* Cards lift towards the pointer on devices that can hover. */
+@media (hover: hover) {
+  .row--post { transition: background-color 0.3s var(--ease), border-color 0.3s var(--ease), transform 0.45s var(--ease-out), box-shadow 0.45s var(--ease-out); }
+  .row--post:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 24px 48px -28px rgb(0 0 0 / 0.85), 0 0 0 1px color-mix(in oklab, var(--mint) 22%, transparent);
+  }
+}
+
+/* Availability: a calm live dot beside the status line. */
+.contact__lede { display: flex; align-items: baseline; gap: 0.75rem; }
+.contact__lede::before {
+  content: ""; flex: none; width: 0.5rem; height: 0.5rem; border-radius: 999px;
+  background: var(--mint); animation: pulse 2.4s var(--ease) infinite;
+}
 
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
@@ -951,16 +1104,25 @@ dialog.sheet--viewer { width: min(76rem, calc(100vw - 3rem)); height: min(92vh, 
     background: var(--ink);
     border-top: 1px solid var(--line);
   }
+  @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+    .tabbar {
+      background: color-mix(in oklab, var(--ink) 80%, transparent);
+      -webkit-backdrop-filter: saturate(150%) blur(18px); backdrop-filter: saturate(150%) blur(18px);
+    }
+  }
   .tabbar a {
     display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.1875rem;
     height: var(--tabbar-h);
     color: var(--subtle); font-size: 0.75rem; font-weight: 500; letter-spacing: 0.01em;
     transition: color 0.2s var(--ease);
   }
-  .tabbar .icon { width: 1.5rem; height: 1.5rem; stroke-width: 1.6; transition: transform 0.15s var(--ease), color 0.2s var(--ease); }
+  .tabbar .icon {
+    box-sizing: content-box; width: 1.375rem; height: 1.375rem; padding: 0.25rem 1rem; border-radius: 999px;
+    stroke-width: 1.6; transition: transform 0.15s var(--ease), color 0.2s var(--ease), background-color 0.3s var(--ease);
+  }
   .tabbar a:active .icon { transform: scale(0.88); }
   .tabbar a[aria-current="true"] { color: var(--text); }
-  .tabbar a[aria-current="true"] .icon { color: var(--mint); stroke-width: 2; }
+  .tabbar a[aria-current="true"] .icon { color: var(--mint); stroke-width: 2; background: color-mix(in oklab, var(--mint) 15%, transparent); }
   .tabbar a:focus-visible { outline-offset: -4px; border-radius: 12px; }
 
   main { padding-bottom: 0.5rem; }
@@ -972,10 +1134,17 @@ dialog.sheet--viewer { width: min(76rem, calc(100vw - 3rem)); height: min(92vh, 
   .hero__grid { grid-template-columns: minmax(0, 1fr); gap: 1.25rem; justify-items: center; text-align: center; }
   .hero__portrait {
     order: -1; justify-self: center;
-    width: 6.75rem; height: 6.75rem; border-radius: 999px; overflow: hidden;
+    width: 7rem; height: 7rem; border-radius: 999px; overflow: hidden;
     background: var(--surface-2);
-    box-shadow: 0 0 0 1px var(--line), 0 0 0 5px var(--ink), 0 0 0 6px var(--line);
+    box-shadow:
+      0 0 0 1px var(--line), 0 0 0 5px var(--ink),
+      0 0 0 6.5px color-mix(in oklab, var(--mint) 55%, var(--ink)),
+      0 18px 50px -12px color-mix(in oklab, var(--mint) 38%, transparent);
+    animation: fade 0.9s var(--ease-out) both;
   }
+  .hero__portrait-btn { transition: transform 0.2s var(--ease); }
+  .hero__portrait-btn:active { transform: scale(0.95); }
+  .hero__portrait-btn:focus-visible { outline-offset: 8px; }
   .hero__portrait img { width: 100%; height: 100%; object-fit: cover; -webkit-mask-image: none; mask-image: none; }
   .hero__copy { align-items: center; padding-bottom: 1.75rem; width: 100%; }
   .hero__name { font-size: clamp(2.375rem, 11.5vw, 3.25rem); line-height: 0.95; letter-spacing: -0.03em; margin-bottom: 0.875rem; }
@@ -1095,7 +1264,7 @@ dialog.sheet--viewer { width: min(76rem, calc(100vw - 3rem)); height: min(92vh, 
   .about__main > h2 { order: 1; margin-bottom: 1.25rem; }
   .about__text { order: 2; font-size: 1.0625rem; }
   .about__cv { order: 2; align-self: flex-start; }
-  .about__side { order: 3; max-width: none; margin-top: 2rem; }
+  .about__side { order: 3; align-self: stretch; max-width: none; margin-top: 2.5rem; }
   .about__main > .about__sub:nth-of-type(1) { order: 4; }
   .timeline { order: 5; }
   .about__main > .about__sub:nth-of-type(2) { order: 6; }
@@ -1106,9 +1275,20 @@ dialog.sheet--viewer { width: min(76rem, calc(100vw - 3rem)); height: min(92vh, 
   .timeline__item:last-child, .langs__row:last-child { border-bottom: 0; }
   .timeline__when { padding: 0; font-size: 0.75rem; }
   .langs__detail { font-size: 0.875rem; }
-  .identity { display: grid; grid-template-columns: 5.5rem minmax(0, 1fr); align-items: center; gap: 1rem; padding: 0.75rem; }
-  .identity img { border-radius: 12px; }
-  .identity figcaption { padding: 0; font-size: 0.875rem; }
+  .identity {
+    display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 1.25rem;
+    border: 0; border-radius: 0; background: none; overflow: visible; text-align: center;
+  }
+  .identity picture { display: block; width: min(100%, 21rem); }
+  .identity img {
+    border-radius: 28px;
+    box-shadow:
+      0 0 0 1px color-mix(in oklab, var(--mint) 22%, var(--line)),
+      0 30px 70px -28px color-mix(in oklab, var(--mint) 42%, transparent),
+      0 24px 48px -24px rgb(0 0 0 / 0.9);
+  }
+  .identity figcaption { justify-items: center; max-width: 19rem; padding: 0; font-size: 0.9375rem; }
+  .identity__handle { font-size: 1.125rem; letter-spacing: 0.02em; }
 
   /* Contact */
   .posts-pagination { gap: 0.5rem; }
