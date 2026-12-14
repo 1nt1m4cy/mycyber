@@ -33,14 +33,19 @@ editor's explicit action.
 Uploads retain their existing behavior: selecting a file uploads it immediately;
 previewing does not upload it again. CV PDFs have a separate new-tab preview.
 
-The hero portrait has two 4:5 WebP sizes (`public/profile-640.webp` and
-`public/profile.webp`) and a separate square headshot for phones
-(`public/avatar-1nt1m4cy.webp`). Update all three together, preserve the
-transparent backdrop, and export without camera metadata. The browser selects
-one size for its viewport and pixel density.
+Published writeups open in a full-screen reading page in a separate tab, with
+in-place previous/next navigation. The list shows five entries at a time as
+the archive grows. Their covers and article images preserve the uploaded
+aspect ratio and transparent silhouettes instead of being cropped into a
+fixed shape.
 
-Link previews use the title and description in `index.html` and
-`public/signature-preview.jpg`, the About signature artwork centered on a
+The hero portrait has two 4:5 WebP sizes and a separate square headshot for
+phones. Content-hashed site images live under `public/assets/` and receive
+immutable one-year browser caching; replacing an image means publishing a new
+filename. The browser selects the portrait size for its viewport and density.
+
+Link previews use the title and description in `index.html` and the
+content-hashed signature preview, the About signature artwork centered on a
 1200x630 canvas so square thumbnails keep the full signature. Chat and social
 apps can cache older previews; LinkedIn's Post Inspector can request a fresh
 one for LinkedIn. A schema.org `Person` block is generated into the page head
@@ -48,6 +53,9 @@ from the content snapshot at build time.
 
 `content.json` is the build-time snapshot and the seed for the database. Refresh
 it from the live API with `npm run snapshot` before a release.
+Public API reads use entity tags so browsers revalidate changed content and
+reuse unchanged response bytes; static hashed images bypass revalidation while
+their content is unchanged.
 
 ## Security
 

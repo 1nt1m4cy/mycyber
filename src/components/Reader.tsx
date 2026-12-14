@@ -10,6 +10,8 @@ export interface ReaderDoc {
   title: string;
   meta: string[];
   tags: string[];
+  coverImage?: string;
+  fullPageHref?: string;
   html: string;
   fallback: string;
   link?: { href: string; label: string };
@@ -33,13 +35,15 @@ export const postDoc = (p: Post): ReaderDoc => {
     title: p.title,
     meta: [formatDay(p.date), minutes ? `${minutes} min read` : ""],
     tags: p.tag ? [p.tag] : [],
+    coverImage: safeUrl(p.coverImage),
+    fullPageHref: p.slug ? `/?read=${encodeURIComponent(p.slug)}` : undefined,
     html: external ? "" : p.content,
     fallback: p.excerpt,
     link: external ? { href: external, label: "Read the original" } : undefined,
   };
 };
 
-export function Reader({ doc, open, onClose }: { doc: ReaderDoc | null; open: boolean; onClose: () => void }) {
+export function Reader({ doc, open, onClose, showFullPageLink = false }: { doc: ReaderDoc | null; open: boolean; onClose: () => void; showFullPageLink?: boolean }) {
   const href = doc?.link ? safeUrl(doc.link.href) : "";
   let meta: ReactNode = null;
   if (doc) {
@@ -57,6 +61,7 @@ export function Reader({ doc, open, onClose }: { doc: ReaderDoc | null; open: bo
           <h2 className="reader__title" id="reader-title">
             {doc?.title}
           </h2>
+          {doc?.coverImage && <img className="reader__cover" src={doc.coverImage} alt={`${doc.title} cover`} decoding="async" />}
           {doc && doc.tags.length > 0 && (
             <ul className="tags" aria-label="Stack">
               {doc.tags.map(t => (
@@ -72,12 +77,20 @@ export function Reader({ doc, open, onClose }: { doc: ReaderDoc | null; open: bo
                 <p>{doc.fallback}</p>
               </div>
             ))}
-          {href && doc?.link && (
+          {(showFullPageLink && doc?.fullPageHref || href && doc?.link) && (
             <p className="reader__actions">
-              <a className="btn btn--accent" href={href} target="_blank" rel="noopener noreferrer">
-                {doc.link.label}
-                <Icon name="external" />
-              </a>
+              {showFullPageLink && doc?.fullPageHref && (
+                <a className="btn btn--accent" href={doc.fullPageHref} target="_blank" rel="noopener noreferrer">
+                  Read full page
+                  <Icon name="arrow" />
+                </a>
+              )}
+              {href && doc?.link && (
+                <a className="btn btn--ghost" href={href} target="_blank" rel="noopener noreferrer">
+                  {doc.link.label}
+                  <Icon name="external" />
+                </a>
+              )}
             </p>
           )}
         </article>

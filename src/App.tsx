@@ -10,9 +10,11 @@ import { Certifications } from "./components/Certifications";
 import { About } from "./components/About";
 import { Contact } from "./components/Contact";
 import { Reader, postDoc, projectDoc, type ReaderDoc } from "./components/Reader";
+import { FullWriteup, FullWriteupUnavailable } from "./components/FullWriteup";
 
 const SECTIONS = ["top", "expertise", "work", "certifications", "writeups", "about", "contact"] as const;
 const POST_PARAM = "post";
+const READ_PARAM = "read";
 
 function setPostParam(slug: string) {
   const url = new URL(location.href);
@@ -24,6 +26,7 @@ function setPostParam(slug: string) {
 export function App({ initial }: { initial: Content }) {
   const [data, setData] = useState(initial);
   const [reader, setReader] = useState<{ doc: ReaderDoc | null; open: boolean }>({ doc: null, open: false });
+  const [fullPageSlug, setFullPageSlug] = useState<string | null>(null);
   const active = useActiveSection(SECTIONS);
   const scrolled = useScrolled();
   const deepLink = useRef<string | null>(null);
@@ -54,6 +57,13 @@ export function App({ initial }: { initial: Content }) {
     };
   }, [initial]);
 
+  useEffect(() => {
+    const syncReadRoute = () => setFullPageSlug(new URLSearchParams(location.search).get(READ_PARAM));
+    syncReadRoute();
+    window.addEventListener("popstate", syncReadRoute);
+    return () => window.removeEventListener("popstate", syncReadRoute);
+  }, []);
+
   const openPost = useCallback((p: Post) => {
     setReader({ doc: postDoc(p), open: true });
     if (p.slug) setPostParam(p.slug);
@@ -68,6 +78,15 @@ export function App({ initial }: { initial: Content }) {
     setPostParam("");
   }, []);
 
+  const navigateRead = useCallback((slug: string) => {
+    const url = new URL(location.href);
+    url.searchParams.delete(POST_PARAM);
+    url.searchParams.set(READ_PARAM, slug);
+    history.pushState(history.state, "", url);
+    setFullPageSlug(slug);
+    window.scrollTo({ top: 0, behavior: "instant" });
+  }, []);
+
   useEffect(() => {
     const slug = deepLink.current;
     if (!slug) return;
@@ -80,6 +99,12 @@ export function App({ initial }: { initial: Content }) {
       setPostParam("");
     }
   }, [data, liveDone, openPost]);
+
+  if (fullPageSlug !== null) {
+    const post = data.posts.find(item => item.slug === fullPageSlug);
+    if (!post) return <FullWriteupUnavailable loading={!liveDone} />;
+    return <FullWriteup post={post} posts={data.posts} author={data.profile.name} onNavigate={navigateRead} />;
+  }
 
   return (
     <>
@@ -98,7 +123,7 @@ export function App({ initial }: { initial: Content }) {
       </main>
       <Footer name={data.profile.name} handle={data.profile.handle} />
       <TabBar active={active} />
-      <Reader doc={reader.doc} open={reader.open} onClose={closeReader} />
+      <Reader doc={reader.doc} open={reader.open} onClose={closeReader} showFullPageLink />
     </>
   );
 }

@@ -214,7 +214,7 @@
       "slug": "htb-cohort",
       "excerpt": "SSRF into Marimo (CVE-2026-39987), then PackageKit (CVE-2026-41651) to root. A documented attack path through a Hack The Box lab.",
       "content": "",
-      "coverImage": "",
+      "coverImage": "/assets/cohort-cover-f1357453a5d7.webp",
       "tag": "Hack The Box",
       "externalUrl": "https://github.com/1nt1m4cy/HTB-Cohort",
       "published": true,

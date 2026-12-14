@@ -74,7 +74,7 @@ test.describe("delivery", () => {
     const image = new URL(await meta('property="og:image"'));
     expect(title).toContain(snapshot.profile.name);
     expect(description).toContain("case studies");
-    expect(image.href).toBe("https://mycyber.is-a.dev/signature-preview.jpg");
+    expect(image.href).toBe("https://mycyber.is-a.dev/assets/signature-preview-4761dfd8f52c.jpg");
     expect(await meta('name="twitter:title"')).toBe(title);
     expect(await meta('name="twitter:description"')).toBe(description);
     expect(await meta('name="twitter:image"')).toBe(image.href);
@@ -97,6 +97,21 @@ test.describe("delivery", () => {
   test("source files and headers file are not served", async ({ request }) => {
     for (const path of ["/_headers", "/src/main.tsx", "/package.json", "/content.json", "/.git/config"]) {
       expect((await request.get(path)).status(), path).toBe(404);
+    }
+  });
+
+  test("content-hashed image assets are cached immutably", async ({ request }) => {
+    for (const [path, contentType] of [
+      ["/assets/identity-1nt1m4cy-480-03e7797c2fdb.webp", /^image\/webp/],
+      ["/assets/profile-640-ca4b5926c131.webp", /^image\/webp/],
+      ["/assets/signature-preview-4761dfd8f52c.jpg", /^image\/jpeg/],
+      ["/assets/cohort-cover-f1357453a5d7.webp", /^image\/webp/],
+    ]) {
+      const response = await request.get(path);
+      expect(response.status(), path).toBe(200);
+      expect(response.headers()["content-type"]).toMatch(contentType);
+      expect(response.headers()["cache-control"]).toBe("public, max-age=31536000, immutable");
+      expect((await response.body()).byteLength).toBeGreaterThan(1000);
     }
   });
 });
@@ -135,7 +150,7 @@ for (const [name, viewport] of [["desktop", DESKTOP], ["phone", PHONE]]) {
       const portraits = [];
       page.on("request", request => {
         const path = new URL(request.url()).pathname;
-        if (["/profile.webp", "/profile-640.webp", "/avatar-1nt1m4cy.webp"].includes(path)) portraits.push(path);
+        if (["/assets/profile-6a0873e9f2d9.webp", "/assets/profile-640-ca4b5926c131.webp", "/assets/avatar-1nt1m4cy-222686e18717.webp"].includes(path)) portraits.push(path);
       });
       await mockApi(page);
       await page.goto("/");
@@ -150,11 +165,16 @@ for (const [name, viewport] of [["desktop", DESKTOP], ["phone", PHONE]]) {
           renderedRatio: rect.width / rect.height,
         };
       });
-      const expected = name === "phone" ? "/avatar-1nt1m4cy.webp" : "/profile-640.webp";
-      expect(image.source).toBe(expected);
+      const versionedExpected = name === "phone" ? "/assets/avatar-1nt1m4cy-222686e18717.webp" : "/assets/profile-640-ca4b5926c131.webp";
+      expect(image.source).toBe(versionedExpected);
       expect(image.naturalRatio).toBeCloseTo(name === "phone" ? 1 : 4 / 5, 2);
       expect(image.renderedRatio).toBeCloseTo(image.naturalRatio, 2);
-      expect(portraits).toEqual([expected]);
+      expect(portraits).toEqual([versionedExpected]);
+      const aboutImage = page.locator(".identity img");
+      await expect(aboutImage).toHaveAttribute("loading", "eager");
+      await aboutImage.evaluate(img => img.decode());
+      await expect.poll(() => aboutImage.evaluate(img => img.naturalWidth)).toBeGreaterThan(0);
+      await expect(aboutImage).toHaveAttribute("src", "/assets/identity-1nt1m4cy-40d5e8c9bb54.jpg");
       await noHorizontalOverflow(page);
     });
 
@@ -373,6 +393,8 @@ test.describe("live content", () => {
     await expect(body.locator("strong")).toHaveText("it");
     await expect(body.locator("script, iframe, form, input, svg, [onerror], [id], a[href^='javascript:']")).toHaveCount(0);
     await expect(body.locator('a[href="https://example.org/ref"]')).toHaveAttribute("rel", "noopener noreferrer");
+    await expect(reader.getByRole("link", { name: "Read full page", exact: true })).toHaveAttribute("href", "/?read=fresh-writeup");
+    await expect(reader.getByRole("link", { name: "Read full page", exact: true })).toHaveAttribute("target", "_blank");
     expect(await page.evaluate(() => window.pwned)).toBeUndefined();
     await page.keyboard.press("Escape");
     await expect(reader).toBeHidden();
@@ -395,6 +417,92 @@ test.describe("live content", () => {
     await page.goto("/?post=linked");
     await expect(page.getByRole("dialog", { name: "Linked writeup" })).toBeVisible();
     await expect(page.locator(".reader__content")).toHaveText("Deep linked body.");
+  });
+
+  test("a dedicated writeup page has named previous and next navigation", async ({ page }) => {
+    const live = clone();
+    live.posts = [
+      { id: "p-newer", title: "Newer research", slug: "newer-research", date: "2026-12-04", content: "<p>Newer body.</p>" },
+      { id: "p-current", title: "Linked writeup", slug: "linked", date: "2026-12-03", content: "<p><strong>Full page body.</strong></p>" },
+      { id: "p-older", title: "Older research", slug: "older-research", date: "2026-12-02", content: "<p>Older body.</p>" },
+    ];
+    await mockApi(page, { content: live });
+    await page.goto("/?read=linked");
+    await expect(page.locator(".full-writeup h1")).toHaveText("Linked writeup");
+    await expect(page.locator(".full-writeup__body strong")).toHaveText("Full page body.");
+    await expect(page.locator(".topbar")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Previous writeup: Newer research", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Next writeup: Older research", exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Next writeup: Older research", exact: true }).click();
+    await expect(page).toHaveURL(/\?read=older-research$/);
+    await expect(page.locator(".full-writeup h1")).toHaveText("Older research");
+    await page.getByRole("button", { name: "Previous writeup: Linked writeup", exact: true }).click();
+    await expect(page).toHaveURL(/\?read=linked$/);
+    await expect(page.locator(".full-writeup h1")).toHaveText("Linked writeup");
+    await page.goBack();
+    await expect(page.locator(".full-writeup h1")).toHaveText("Older research");
+  });
+
+  test("writeup browsing paginates six cards in two columns and preserves cover-image proportions", async ({ page }) => {
+    const live = clone();
+    live.posts = Array.from({ length: 12 }, (_, i) => ({
+      id: `page-${i + 1}`,
+      title: `Writeup ${i + 1}`,
+      slug: `writeup-${i + 1}`,
+      date: `2026-12-${String(12 - i).padStart(2, "0")}`,
+      excerpt: `Summary ${i + 1}`,
+      content: `<p>Body ${i + 1}</p>`,
+      coverImage: i === 0 ? "/shape-image.svg" : "",
+    }));
+    await page.route("**/shape-image.svg", route => route.fulfill({
+      status: 200,
+      contentType: "image/svg+xml",
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="600" height="200" viewBox="0 0 600 200"><path fill="#26d997" d="M0 200 300 0 600 200z"/></svg>',
+    }));
+    await mockApi(page, { content: live });
+    await page.goto("/");
+    const list = page.locator(".posts");
+    await expect(list.locator(".row")).toHaveCount(6);
+    await expect(page.locator(".posts-pagination")).toContainText("Showing 1–6 of 12");
+    await expect(page.locator(".posts + .posts-pagination")).toHaveCount(1);
+    const [first, second, third] = await list.locator(".row").evaluateAll(rows => rows.slice(0, 3).map(r => r.getBoundingClientRect().toJSON()));
+    expect(second.top).toBeCloseTo(first.top, 0);
+    expect(second.left).toBeGreaterThan(first.right);
+    expect(third.top).toBeGreaterThanOrEqual(first.bottom);
+    const thumbnail = list.locator(".post-cover").first();
+    await thumbnail.scrollIntoViewIfNeeded();
+    await expect.poll(() => thumbnail.evaluate(img => img.naturalWidth)).toBeGreaterThan(0);
+    await thumbnail.evaluate(img => img.decode());
+    const thumbnailShape = await thumbnail.evaluate(img => ({
+      ratio: img.naturalWidth / img.naturalHeight,
+      fit: getComputedStyle(img).objectFit,
+      radius: getComputedStyle(img).borderRadius,
+    }));
+    expect(thumbnailShape).toEqual({ ratio: 3, fit: "contain", radius: "0px" });
+    await page.getByRole("button", { name: "Writeup 1" }).click();
+    const reader = page.getByRole("dialog", { name: "Writeup 1" });
+    const readerImage = reader.locator(".reader__cover");
+    await readerImage.evaluate(img => img.decode());
+    await expect(readerImage).toHaveJSProperty("naturalWidth", 600);
+    await expect(reader.getByRole("link", { name: "Read full page" })).toHaveAttribute("href", "/?read=writeup-1");
+    await page.goto("/?read=writeup-1");
+    const fullImage = page.locator(".full-writeup__cover img");
+    await fullImage.evaluate(img => img.decode());
+    const fullShape = await fullImage.evaluate(img => ({
+      ratio: img.naturalWidth / img.naturalHeight,
+      fit: getComputedStyle(img).objectFit,
+      radius: getComputedStyle(img).borderRadius,
+    }));
+    expect(fullShape).toEqual({ ratio: 3, fit: "contain", radius: "0px" });
+    await page.goto("/");
+    await page.getByRole("button", { name: "Next writeups", exact: true }).click();
+    await expect(list.locator(".row")).toHaveCount(6);
+    await expect(list.locator(".row").first()).toContainText("Writeup 7");
+    await expect(page.locator(".posts-pagination")).toContainText("Showing 7–12 of 12");
+    await expect(page.getByRole("button", { name: "Next writeups", exact: true })).toBeDisabled();
+    await expect.poll(() => page.locator("#writeups-title").evaluate(h => Math.round(h.getBoundingClientRect().top))).toBeGreaterThanOrEqual(0);
+    await expect(list.locator(".row").first()).toBeInViewport();
+    await expect(page).not.toHaveURL(/read=/);
   });
 
   test("returning from the CMS shows the saved links, cover, dates and profile settings", async ({ page }) => {
@@ -422,7 +530,11 @@ test.describe("live content", () => {
     const row = page.locator(".posts .row").first();
     await expect(row.locator("time")).toHaveText("Jul 2026");
     await expect(row.locator("img")).toHaveAttribute("src", live.posts[0].coverImage);
-    await expect(row.getByRole("link", { name: live.posts[0].title })).toHaveAttribute("href", live.posts[0].externalUrl);
+    await row.getByRole("button", { name: live.posts[0].title }).click();
+    const reader = page.getByRole("dialog", { name: live.posts[0].title });
+    await expect(reader.getByRole("link", { name: "Read the original" })).toHaveAttribute("href", live.posts[0].externalUrl);
+    await expect(reader.getByRole("link", { name: "Read full page" })).toHaveAttribute("href", `/?read=${live.posts[0].slug}`);
+    await page.keyboard.press("Escape");
     live.profile.cvUrl = "";
     live.posts[0].coverImage = "";
     await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));

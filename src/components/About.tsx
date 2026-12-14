@@ -72,13 +72,13 @@ export function About({ profile }: { profile: Profile }) {
         <aside className="about__side" aria-label="Online identity">
           <figure className="identity">
             <picture>
-              <source srcSet="/identity-1nt1m4cy-480.webp 480w, /identity-1nt1m4cy.webp 1200w" sizes="(max-width: 47.99rem) 90vw, 400px" type="image/webp" />
+              <source srcSet="/assets/identity-1nt1m4cy-480-03e7797c2fdb.webp 480w, /assets/identity-1nt1m4cy-4d68ee2dc8e6.webp 1200w" sizes="(max-width: 47.99rem) 90vw, 400px" type="image/webp" />
               <img
-                src="/identity-1nt1m4cy.jpg"
+                src="/assets/identity-1nt1m4cy-40d5e8c9bb54.jpg"
                 width={1200}
                 height={1200}
                 alt="1nt1m4cy signature artwork: a hooded figure at a laptop above the words The Noob, 1nt1m4cy, one identity, one goal"
-                loading="lazy"
+                loading="eager"
                 decoding="async"
               />
             </picture>

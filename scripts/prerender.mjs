@@ -24,7 +24,7 @@ const person = {
   name: profile.name,
   alternateName: profile.handle || undefined,
   url: `${site}/`,
-  image: `${site}/profile.webp`,
+  image: `${site}/assets/profile-6a0873e9f2d9.webp`,
   jobTitle: profile.role,
   description: profile.bio,
   email: profile.email ? `mailto:${profile.email}` : undefined,
